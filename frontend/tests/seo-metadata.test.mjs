@@ -6,7 +6,7 @@ const shell='<html><head><title>old</title><meta content="old" name="description
 
 test('every route has a distinct description and canonical without search parameters',()=>{
  for(const path of Object.keys(PAGES)){
-  const data=pageMetadata(path+'?utm_source=test#fragment');assert.equal(data.url,SITE+path);assert.ok(data.title);assert.ok(data.description);assert.equal(data.image,DEFAULT_IMAGE);assert.equal(data.structured,null);
+  const data=pageMetadata(path+'?utm_source=test#fragment');assert.equal(data.url,SITE+path);assert.ok(data.title);assert.ok(data.description);assert.equal(data.image,DEFAULT_IMAGE);assert.equal(data.structured?.['@type']??null,path==='/'?'WebSite':null);
  }
  assert.equal(pageMetadata('/account').robots,'noindex,follow');assert.equal(pageMetadata('/register').robots,'noindex,follow');assert.equal(pageMetadata('/').robots,'index,follow');
  assert.equal(new Set(Object.keys(PAGES).map(path=>pageMetadata(path).description)).size,Object.keys(PAGES).length);
@@ -42,3 +42,13 @@ test('loading and failure metadata cannot retain an old property image or schema
  assert.equal(canonicalPath('/properties/EV%2f101/'),'/properties/EV%2F101');
 });
 
+
+test('home identifies the site and its alternate spellings without duplicating schema',()=>{
+ const home=pageMetadata('/');
+ assert.equal(home.structured['@type'],'WebSite');
+ assert.equal(home.structured.url,SITE+'/');
+ assert.deepEqual(home.structured.alternateName,['Evazmelk','Ewazmelk','evazmelk.ir']);
+ const html=injectMetadata(injectMetadata(shell,home),home);
+ assert.equal((html.match(/id="evaz-website-jsonld"/g)||[]).length,1);
+ assert.doesNotMatch(injectMetadata(html,pageMetadata('/search')), /evaz-website-jsonld/);
+});

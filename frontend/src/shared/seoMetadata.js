@@ -1,4 +1,12 @@
 export const SITE='https://evazmelk.ir';
+const SITE_NAME='املاک خودمونی اوز';
+const WEBSITE_SCHEMA={
+ '@context':'https://schema.org',
+ '@type':'WebSite',
+ name:SITE_NAME,
+ alternateName:['Evazmelk','Ewazmelk','evazmelk.ir'],
+ url:SITE+'/',
+};
 export const DEFAULT_IMAGE=SITE+'/brand/favicon-emblem-v3-256.png';
 export const PAGES={
  '/agency':['پنل بنگاه‌داران | املاک خودمونی','ورود بنگاه‌داران و مدیریت فایل‌های اختصاصی.'],
@@ -22,7 +30,7 @@ export function canonicalPath(path){
 export function pageMetadata(path){
  const clean=canonicalPath(path),page=PAGES[clean];
  const [title,description]=page||(clean.startsWith('/properties/')?['آگهی ملک | املاک خودمونی اوز','مشخصات و راه‌های تماس برای این آگهی ملک در اوز.']:['صفحه پیدا نشد | املاک خودمونی اوز','صفحهٔ موردنظر وجود ندارد. از آگهی‌ها یا صفحهٔ اصلی ادامه دهید.']);
- return {title,description,url:SITE+clean,image:DEFAULT_IMAGE,robots:(!page&&!clean.startsWith('/properties/'))||['/account','/register','/agency'].includes(clean)?'noindex,follow':'index,follow',structured:null};
+ return {title,description,url:SITE+clean,image:DEFAULT_IMAGE,robots:(!page&&!clean.startsWith('/properties/'))||['/account','/register','/agency'].includes(clean)?'noindex,follow':'index,follow',structured:clean==='/'?WEBSITE_SCHEMA:null};
 }
 function imageUrl(value){if(typeof value!=='string'||!value.trim())return null;try{const url=new URL(value,SITE);return url.protocol==='https:'?url.href:null}catch{return null}}
 export function isoDate(value){if(!value)return undefined;const date=new Date(value);return Number.isFinite(date.getTime())?date.toISOString():undefined}
@@ -45,17 +53,18 @@ export function propertyFailureMetadata(path,status=503){
 }
 export function metadataTags(metadata){return [
  ['name','description',metadata.description],['name','robots',metadata.robots],
- ['property','og:type','website'],['property','og:locale','fa_IR'],['property','og:site_name','املاک خودمونی اوز'],
+ ['property','og:type','website'],['property','og:locale','fa_IR'],['property','og:site_name',SITE_NAME],
  ['property','og:title',metadata.title],['property','og:description',metadata.description],['property','og:url',metadata.url],['property','og:image',metadata.image],['property','og:image:alt',metadata.title],
  ['name','twitter:card','summary_large_image'],['name','twitter:title',metadata.title],['name','twitter:description',metadata.description],['name','twitter:image',metadata.image],['name','twitter:image:alt',metadata.title],
 ]}
 export const structuredText=data=>JSON.stringify(data).replace(/</g,'\\u003c');
-export function metadataHtml(metadata){return '<title>'+escapeHtml(metadata.title)+'</title>'+metadataTags(metadata).map(([attr,key,value])=>'<meta '+attr+'="'+key+'" content="'+escapeHtml(value)+'">').join('')+'<link rel="canonical" href="'+escapeHtml(metadata.url)+'">'+(metadata.structured?'<script id="evaz-property-jsonld" type="application/ld+json">'+structuredText(metadata.structured)+'</script>':'')}
+export const structuredId=data=>data['@type']==='WebSite'?'evaz-website-jsonld':'evaz-property-jsonld';
+export function metadataHtml(metadata){return '<title>'+escapeHtml(metadata.title)+'</title>'+metadataTags(metadata).map(([attr,key,value])=>'<meta '+attr+'="'+key+'" content="'+escapeHtml(value)+'">').join('')+'<link rel="canonical" href="'+escapeHtml(metadata.url)+'">'+(metadata.structured?'<script id="'+structuredId(metadata.structured)+'" type="application/ld+json">'+structuredText(metadata.structured)+'</script>':'')}
 export function injectMetadata(html,metadata){
  const keys=new Set(metadataTags(metadata).map(([,key])=>key));
  return html.replace(/<title\b[^>]*>[\s\S]*?<\/title>/gi,'')
  .replace(/<meta\b[^>]*>/gi,tag=>{const key=tag.match(/\b(?:name|property)\s*=\s*["']([^"']+)["']/i)?.[1].toLowerCase();return keys.has(key)?'':tag})
  .replace(/<link\b[^>]*>/gi,tag=>/\brel\s*=\s*["']canonical["']/i.test(tag)?'':tag)
- .replace(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi,(tag,attrs,body)=>{if(!/application\/ld\+json/i.test(attrs))return tag;try{return /evaz-property-jsonld/i.test(attrs)||JSON.parse(body)['@type']==='RealEstateListing'?'':tag}catch{return tag}})
+ .replace(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi,(tag,attrs,body)=>{if(!/application\/ld\+json/i.test(attrs))return tag;try{return /evaz-(?:property|website)-jsonld/i.test(attrs)||JSON.parse(body)['@type']==='RealEstateListing'?'':tag}catch{return tag}})
  .replace(/<\/head>/i,metadataHtml(metadata)+'</head>');
 }

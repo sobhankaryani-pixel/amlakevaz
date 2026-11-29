@@ -11,6 +11,7 @@ export function propertyMetadata(item:SeoProperty):SeoMetadata;
 export function propertyFailureMetadata(path:string,status?:number):SeoMetadata;
 export function isoDate(value?:string|null):string|undefined;
 export function metadataTags(metadata:SeoMetadata):[string,string,string][];
+export function structuredId(data:NonNullable<SeoMetadata["structured"]>):string;
 export function structuredText(data:unknown):string;
 export function metadataHtml(metadata:SeoMetadata):string;
 export function injectMetadata(html:string,metadata:SeoMetadata):string;

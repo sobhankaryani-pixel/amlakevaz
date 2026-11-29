@@ -1,4 +1,4 @@
-import {metadataTags,structuredText,type SeoMetadata} from './seoMetadata.js';
+import {metadataTags,structuredId,structuredText,type SeoMetadata} from './seoMetadata.js';
 export function applyMetadata(metadata:SeoMetadata){
  document.title=metadata.title;
  for(const [attribute,key,value] of metadataTags(metadata)){
@@ -11,9 +11,9 @@ export function applyMetadata(metadata:SeoMetadata){
  const canonical=links.shift()||document.createElement('link');links.forEach(node=>node.remove());canonical.rel='canonical';canonical.href=metadata.url;
  if(!canonical.parentNode)document.head.appendChild(canonical);
  for(const script of document.head.querySelectorAll('script[type="application/ld+json"]')){
-  let owned=script.id==='evaz-property-jsonld';
+  let owned=['evaz-property-jsonld','evaz-website-jsonld'].includes(script.id);
   try{owned ||= JSON.parse(script.textContent||'{}')['@type']==='RealEstateListing'}catch{}
   if(owned)script.remove();
  }
- if(metadata.structured){const script=document.createElement('script');script.id='evaz-property-jsonld';script.type='application/ld+json';script.textContent=structuredText(metadata.structured);document.head.appendChild(script)}
+ if(metadata.structured){const script=document.createElement('script');script.id=structuredId(metadata.structured);script.type='application/ld+json';script.textContent=structuredText(metadata.structured);document.head.appendChild(script)}
 }
