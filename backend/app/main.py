@@ -366,10 +366,10 @@ def public_price_series(region: str = "all"):
 def public_regional_land_prices(segment: Literal["land_residential", "land_commercial"] = "land_residential"):
     with pool.connection() as conn:
         rows = conn.execute("""
-            SELECT r.name, r.slug, price.period, price.value_toman
+            SELECT r.name, r.slug, price.period, price.value_toman, price.updated_at
             FROM app.regions r
             LEFT JOIN LATERAL (
-                SELECT period, value_toman FROM app.monthly_price_estimates
+                SELECT period, value_toman, updated_at FROM app.monthly_price_estimates
                 WHERE region_key = r.slug AND segment = %s AND value_toman > 0
                 ORDER BY period DESC LIMIT 4
             ) price ON true

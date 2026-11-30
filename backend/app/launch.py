@@ -250,7 +250,32 @@ def sitemap_data():
         rows=conn.execute("""SELECT DISTINCT p.public_code,p.updated_at FROM app.properties p
           JOIN app.market_records m ON m.property_id=p.id JOIN app.listings l ON l.market_record_id=m.id
           WHERE p.status='آگهی فروش' AND l.status='published' AND l.is_public=true ORDER BY p.public_code""").fetchall()
-    return {'items':[dict(r) for r in rows]}
+        regions = conn.execute("""
+            SELECT r.slug FROM app.regions r
+            WHERE r.is_public AND left(r.slug, 2) = 'R-'
+              AND EXISTS (SELECT 1 FROM app.monthly_price_estimates e
+                          WHERE e.region_key = r.slug AND e.segment = 'land_residential' AND e.value_toman > 0)
+              AND EXISTS (SELECT 1 FROM app.properties p JOIN app.market_records m ON m.property_id = p.id
+                          JOIN app.listings l ON l.market_record_id = m.id
+                          WHERE p.region_id = r.id AND p.status = 'آگهی فروش' AND l.is_public AND l.status = 'published')
+            ORDER BY r.slug
+        """).fetchall()
+    return {'items': [dict(row) for row in rows], 'regions': [row['slug'] for row in regions]}
+
+
+def regional_market(slug):
+    with pool.connection() as conn:
+        region = conn.execute("SELECT name FROM app.regions WHERE is_public AND slug = %s", (slug,)).fetchone()
+        if region is None:
+            return None
+        prices = conn.execute("""
+            SELECT period, value_toman, updated_at FROM app.monthly_price_estimates
+            WHERE region_key = %s AND segment = 'land_residential' AND value_toman > 0
+            ORDER BY period DESC LIMIT 12
+        """, (slug,)).fetchall()
+    listings = public_page('region_key = %s', (slug,), 0, 24)
+    return region['name'], prices, listings
+
 
 class ContactIn(BaseModel):
     analytics:dict|None=None

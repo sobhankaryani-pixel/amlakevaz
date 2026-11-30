@@ -55,6 +55,17 @@ location /properties/ {
   proxy_read_timeout 20s;
   proxy_pass https://backend.evazmelk.ir/api/public/seo/properties/;
 }
+location /areas/ {
+  proxy_hide_header X-Frame-Options;
+  proxy_ssl_server_name on;
+  proxy_ssl_name backend.evazmelk.ir;
+  proxy_set_header Host backend.evazmelk.ir;
+  proxy_set_header Cookie "";
+  proxy_set_header Authorization "";
+  proxy_connect_timeout 5s;
+  proxy_read_timeout 20s;
+  proxy_pass https://backend.evazmelk.ir/api/public/seo/areas/;
+}
 location /management/ { add_header X-Robots-Tag "noindex, nofollow" always; try_files $uri $uri/ /management/index.html =404; }
 location /management/assets/ { add_header Cache-Control "public, max-age=31536000, immutable"; add_header X-Robots-Tag "noindex, nofollow" always; try_files $uri =404; }
 location ~ /\\.well-known { allow all; }

@@ -1,3 +1,4 @@
+import SectionBanner from './SectionBanner';
 import {useEffect,useState} from 'react';
 import {API} from '../api';
 import {fetchWithTimeout} from './http';
@@ -5,7 +6,7 @@ import {pointMonth,windowChange} from './marketWindow';
 import './regional-land-prices.css';
 
 type Segment='land_residential'|'land_commercial';
-type Estimate={name:string;slug:string;period:string|null;value_toman:number|null};
+type Estimate={name:string;slug:string;period:string|null;value_toman:number|null;updated_at?:string|null};
 const format=(value:number)=>value.toLocaleString('fa-IR',{maximumFractionDigits:0});
 
 export function rankRegionalPrices(items:Estimate[]){
@@ -41,24 +42,26 @@ export default function RegionalLandPrices({segment}:{segment:Segment}){
   return ()=>controller.abort();
  },[segment,attempt]);
  const rows=rankRegionalPrices(items||[]);
+ const lastUpdated=(items||[]).flatMap(item=>item.updated_at?[item.updated_at]:[]).sort((a,b)=>Date.parse(b)-Date.parse(a))[0];
  const middle=Math.ceil(rows.length/2);
  const groups=rows.length>1?[rows.slice(0,middle),rows.slice(middle)]:[rows];
 
  return <section className="regional-prices" aria-labelledby="regional-prices-title">
-  <header><h2 id="regional-prices-title">قیمت فعلی زمین در مناطق اوز</h2><p>آخرین قیمت اعلام‌شدهٔ {segment==='land_residential'?'زمین مسکونی':'زمین تجاری'} برای هر متر مربع</p></header>
+  <SectionBanner id="regional-prices-title" label={segment==='land_residential'?'قیمت اعلامی زمین مسکونی':'قیمت اعلامی زمین تجاری'} title="قیمت فعلی زمین در مناطق اوز"/>
   {error?<p role="alert">دریافت قیمت مناطق انجام نشد. <button type="button" onClick={()=>setAttempt(value=>value+1)}>تلاش مجدد</button></p>
    :!items?<p role="status">در حال دریافت قیمت مناطق…</p>
    :!rows.length?<p>هنوز منطقه‌ای برای نمایش ثبت نشده است.</p>
    :<div className="regional-price-tables">{groups.map((group,index)=><table key={index} aria-label={`قیمت مناطق، بخش ${index+1}`}>
     <thead><tr><th scope="col">منطقه</th><th scope="col">قیمت هر متر مربع</th><th scope="col" aria-sort="descending">رشد سه‌ماهه ↓</th></tr></thead>
     <tbody>{group.map(({slug,name,latest,change})=><tr key={slug}>
-     <th scope="row">{name}</th>
+     <th scope="row">{segment==='land_residential'&&latest?<a href={'/areas/'+encodeURIComponent(slug)}>{name}</a>:name}</th>
      <td>{latest?<><strong>{format(Number(latest.value_toman))}</strong> <small>تومان</small><time dir="ltr">{latest.period}</time></>:<small>ثبت نشده</small>}</td>
      <td><span className={`regional-growth ${change.tone}`}>
       {change.tone==='none'?'دادهٔ ناکافی':change.tone==='flat'?'۰٪ · ثابت':<><span aria-hidden="true">{change.tone==='up'?'↗':'↘'}</span> <b dir="ltr">{change.label}</b></>}
      </span></td>
     </tr>)}</tbody>
    </table>)}</div>}
-  <p className="regional-price-note">رشد از مقایسهٔ آخرین قیمت هر منطقه با قیمت ابتدای بازهٔ سه‌ماهه محاسبه می‌شود.</p>
+  {lastUpdated&&<p className="regional-price-note">آخرین به‌روزرسانی جدول <time dateTime={lastUpdated}>{new Date(lastUpdated).toLocaleDateString('fa-IR-u-ca-persian',{timeZone:'Asia/Tehran'})}</time></p>}
+  <p className="regional-price-note">مبالغ به تومان برای هر متر مربع‌اند. رشد سه‌ماهه از درصد تغییر قیمت ماه آخر نسبت به دو ماه قبل به دست می‌آید، مثلاً ماه ۸ نسبت به ماه ۶.</p>
  </section>;
 }

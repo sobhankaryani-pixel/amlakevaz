@@ -18,6 +18,7 @@ pkg.__path__ = []
 launch = types.ModuleType(PACKAGE + '.launch')
 launch.public_property = lambda code: None
 launch.sitemap_data = lambda: None
+launch.regional_market = lambda slug: None
 sys.modules[PACKAGE] = pkg
 sys.modules[PACKAGE + '.launch'] = launch
 spec = importlib.util.spec_from_file_location(PACKAGE + '.seo', Path(__file__).parents[1] / 'app/seo.py')
@@ -73,6 +74,25 @@ class SEOTests(unittest.TestCase):
         self.assertNotIn('/agency', result.text)
         with patch.object(seo, 'sitemap_data', return_value={'items': []}):
             self.assertNotIn('/properties/01', client.get('/api/public/seo/sitemap.xml').text)
+
+    def test_regional_page_includes_real_prices_and_links(self):
+        prices = [
+            {'period': '1405/08', 'value_toman': 30000000, 'updated_at': '2026-11-29T12:00:00Z'},
+            {'period': '1405/06', 'value_toman': 20000000},
+        ]
+        listing = {'public_code': '01', 'property_type': 'زمین', 'asking_price_toman': 6600000000}
+        with patch.object(seo, 'regional_market', return_value=('ابتدای بردسپی', prices, {'items': [listing]})):
+            result = client.get('/api/public/seo/areas/R-01')
+        self.assertEqual(result.status_code, 200)
+        for value in ('ابتدای بردسپی', '/properties/01', '+50.0', '2026-11-29', 'index,follow'):
+            self.assertIn(value, result.text)
+
+        with patch.object(seo, 'regional_market', return_value=('ابتدای بردسپی', prices, {'items': []})):
+            self.assertIn('noindex,follow', client.get('/api/public/seo/areas/R-01').text)
+        with patch.object(seo, 'regional_market', return_value=None):
+            self.assertEqual(client.get('/api/public/seo/areas/R-99').status_code, 404)
+        with patch.object(seo, 'sitemap_data', return_value={'items': [], 'regions': ['R-01']}):
+            self.assertIn('/areas/R-01', client.get('/api/public/seo/sitemap.xml').text)
 
     def test_sitemap_failure_does_not_publish_incomplete_xml(self):
         with patch.object(seo, 'sitemap_data', side_effect=RuntimeError()):

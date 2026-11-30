@@ -1,0 +1,38 @@
+.site .section-banner {
+ background:#173957;
+ color:#fff;
+ border-radius:14px;
+ padding:12px 16px;
+ text-align:right;
+}
+.site .section-banner .section-kicker {
+ display:flex;
+ align-items:center;
+ gap:8px;
+ margin:0;
+ color:#dce9f8;
+ font-size:11px;
+}
+.site .section-banner .section-kicker span {
+ width:6px;
+ height:6px;
+ border-radius:50%;
+ background:#dce9f8;
+ flex:none;
+}
+.site .section-banner :is(h1,h2) {
+ margin:4px 0;
+ color:#fff;
+ font-size:21px;
+ line-height:1.6;
+}
+.site .home-actions-row .section-banner {border-radius:0}
+.site .home-charts-box > .section-banner {margin-bottom:12px}
+.site .regional-prices > .section-banner {margin-bottom:8px}
+.site.mobile-site .section-banner {padding:10px 12px}
+.site.mobile-site .section-banner :is(h1,h2) {font-size:18px}
+.site.mobile-site .home-actions-row .section-banner h2 {font-size:14px}
+.site .home-actions-row > .home-map-section {display:flex;flex-direction:column}
+.site .home-actions-row .home-map-intro:not(.home-map-intro-open) {height:auto;flex:1}
+.site .services-section > .section-banner {margin-bottom:12px}
+.site .contact-banner .section-banner {padding-inline:0;background:transparent}
