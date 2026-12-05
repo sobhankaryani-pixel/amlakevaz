@@ -16,7 +16,7 @@ from .launch import public_property, regional_market, sitemap_data
 
 router = APIRouter(prefix='/api/public/seo', tags=['public-seo'])
 SITE = 'https://evazmelk.ir'
-SHELL_URL = 'https://evazmelk-web.liara.run/seo-shell.html'
+SHELL_URL = SITE + '/seo-shell.html'
 DEFAULT_IMAGE = SITE + '/brand/favicon-emblem-v3-256.png'
 # Public routes only; login, seller accounts and management are excluded.
 PAGES = ('/', '/search', '/map', '/index', '/areas', '/about', '/contact')
