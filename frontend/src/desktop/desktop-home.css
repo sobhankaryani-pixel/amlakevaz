@@ -109,7 +109,7 @@
 :root[data-theme=dark] .desktop-home-hero-copy h1 em {color:#91c4ff}
 :root[data-theme=dark] .desktop-home-hero-actions button:first-child {background:#f4cb69;color:#173550}
 
-.site.desktop-site[data-page="home"] > :is(.home-actions-row,.home-charts-box,.services-section,.contact-banner) {
+.site.desktop-site[data-page="home"] > :is(.home-map-section,.home-charts-box,.services-section,.contact-banner) {
  width:min(var(--desktop-home-width),calc(100% - 2 * var(--desktop-home-gutter)));
  max-width:none;
  margin-inline:auto;

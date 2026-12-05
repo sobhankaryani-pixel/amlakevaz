@@ -1,27 +1,56 @@
-.site .home-map-intro.home-map-intro-open{grid-template-columns:minmax(0,1fr)}
-.site .home-map-actions>.home-map-live{flex:0 0 auto;width:100%;min-width:0;margin:4px 0 0;align-self:stretch;height:var(--home-map-fit-height,70svh);display:flex;flex-direction:column;overflow:hidden}
-.site .home-map-live-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;background:#edf3f7;border-bottom:1px solid #d6e1eb;flex-shrink:0}
-.site .home-map-live-bar strong{font-size:14px;color:#12344e}
-.site .home-map-live-bar .home-map-close{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:8px 14px;border:1px solid #e0b9b6;border-radius:10px;background:#fff1ee;color:#9d3028;font-size:13px;font-weight:700;cursor:pointer}
-.site .home-map-close span{font-size:24px;line-height:1}
-.site .home-map-close:focus-visible{outline:3px solid #bd8723;outline-offset:2px}
-.site .home-map-live .map-page{flex:1;width:100%;margin:0;min-height:0;padding:10px;display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:6px}
-.site .home-map-live .map-toolbar{margin:0;gap:6px}
-.site .home-map-live .map-toolbar h2{display:none}
-.site .home-map-live .map-toolbar p{margin:0;font-size:12px}
-.site .home-map-live .map-filters button{min-height:36px;padding:6px 12px;font-size:12px}
-.site .home-map-live .map-wrap{min-height:0;height:100%}
-.site .home-map-live .property-map{height:100%;min-height:0}
-.site .home-map-live .map-count{margin:0;font-size:11px}
-/* Closed mobile map invitation: one compact header and a short preview. */
+.site[data-page="home"] > .home-map-section {
+ margin-block:clamp(12px,2vw,22px);
+ padding:0;
+ overflow:hidden;
+ border:1px solid var(--line);
+ border-radius:16px;
+ background:var(--paper);
+ scroll-margin-block-start:5rem;
+}
+.site[data-page="home"] > .home-map-section > .section-banner {border-radius:0}
+.site .home-map-section .map-page {
+ width:auto;
+ max-width:none;
+ min-height:0;
+ padding:clamp(10px,1.3vw,20px);
+}
+.site .home-map-section .map-toolbar {
+ gap:8px;
+ margin-block-end:12px;
+}
+.site .home-map-section .map-toolbar p {margin:0}
+.site .home-map-section .map-wrap,
+.site .home-map-section .property-map,
+.site .home-map-section .home-map-loading {
+ height:clamp(300px,52vh,520px);
+ min-height:0;
+}
+.site .home-map-section .home-map-loading {
+ display:grid;
+ place-items:center;
+ margin:0;
+ color:var(--muted);
+}
+.site .home-map-section .map-count {margin-block:8px 0}
+.site .home-map-property {
+ box-sizing:border-box;
+ width:min(780px,calc(100% - 24px));
+ max-height:85dvh;
+ padding:clamp(10px,2vw,20px);
+ border:1px solid var(--line);
+ border-radius:16px;
+ background:var(--paper);
+ color:var(--ink);
+ overflow:auto;
+ overscroll-behavior:contain;
+}
+.site .home-map-property::backdrop {background:#10263ab0}
+.site .home-map-property .property-page {width:100%;margin:12px 0 0;padding:0}
+.site .home-map-property .property-full {margin:0}
+#home-market-index {scroll-margin-block-start:5rem}
 @media(max-width:900px){
- .site.mobile-site .home-map-intro:not(.home-map-intro-open){grid-template-columns:minmax(0,1fr) auto;gap:9px;padding:10px 12px}
- .site.mobile-site .home-map-intro:not(.home-map-intro-open) .home-map-copy,.site.mobile-site .home-map-intro:not(.home-map-intro-open) .home-map-actions{display:contents}
- .site.mobile-site .home-map-intro:not(.home-map-intro-open) .section-kicker,.site.mobile-site .home-map-intro:not(.home-map-intro-open) .home-map-copy>p,.site.mobile-site .home-map-intro:not(.home-map-intro-open) .link-button{display:none}
- .site.mobile-site .home-map-intro:not(.home-map-intro-open) h2{grid-column:1;grid-row:1;font-size:16px;margin:0;line-height:1.8}
- .site.mobile-site .home-map-intro:not(.home-map-intro-open) .home-map-open{grid-column:2;grid-row:1;min-height:40px;padding:7px 9px;gap:4px;font-size:11px;background:#123650}
- .site.mobile-site .home-map-intro:not(.home-map-intro-open) .home-map-open span{font-size:17px}
- .site.mobile-site .home-map-intro:not(.home-map-intro-open) .home-map-preview{grid-column:1/-1;border-radius:10px}
- .site.mobile-site .home-map-intro:not(.home-map-intro-open) .home-map-preview img{height:100px}
- .site.mobile-site .home-map-intro:not(.home-map-intro-open) .home-map-preview figcaption{font-size:9px;padding:18px 8px 6px}
+ .site[data-page="home"] > .home-map-section {scroll-margin-block-start:4rem}
+ .site .home-map-section .map-wrap,
+ .site .home-map-section .property-map,
+ .site .home-map-section .home-map-loading {height:clamp(290px,49svh,440px)}
 }

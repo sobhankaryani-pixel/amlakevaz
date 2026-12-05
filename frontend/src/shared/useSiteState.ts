@@ -32,7 +32,17 @@ export function useSiteState(){
  useEffect(()=>{let live=true;setLoading(true);setError('');fetch(`${API}/api/public/property-cards`).then(async r=>{if(!r.ok)throw Error();return r.json()}).then(d=>{if(live)setItems(d.items||[])}).catch(e=>{if(live)setError(e instanceof Error&&e.message?e.message:'دریافت آگهی‌ها انجام نشد. کمی بعد دوباره امتحان کنید.')}).finally(()=>{if(live)setLoading(false)});return()=>{live=false}},[reload]);
  const regions=[...new Map(items.filter(p=>p.region_key).map(p=>[p.region_key,{slug:p.region_key!,name:p.region||p.region_key!}])).values()];
  const matching=items.filter(p=>(kind==='all'||kindOf(p)===kind)&&(region==='all'||p.region_key===region)&&(!query.trim()||`${p.region||''} ${p.neighborhood||''} ${p.property_type} ${p.public_code}`.toLocaleLowerCase('fa-IR').includes(query.trim().toLocaleLowerCase('fa-IR'))));
- const go=(next:Page)=>{navigate(next);setMenu(false)};
+ const go=(next:Page)=>{
+  setMenu(false);
+  if(page==='home'&&(next==='map'||next==='index')){
+   const id=next==='map'?'home-online-map':'home-market-index';
+   requestAnimationFrame(()=>document.getElementById(id)?.scrollIntoView({
+    block:'start',behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',
+   }));
+   return;
+  }
+  navigate(next);
+ };
  const search=(e:React.FormEvent)=>{e.preventDefault();go('listings')};
 
  return {sessionLoading,sessionError,retrySession,page,propertyCode,focusCode,retryListings,setPage,items,loading,error,query,setQuery,kind,setKind,region,setRegion,selected,setSelected,menu,setMenu,dark,setDark,sellerUser,setSellerUser,regions,matching,go,search};
