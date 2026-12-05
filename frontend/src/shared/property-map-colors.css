@@ -1,0 +1,52 @@
+.site .property-map-view .map-filters {
+ display:grid;
+ grid-template-columns:repeat(3,minmax(0,1fr));
+ gap:8px;
+}
+.site .property-map-view .map-filters button {
+ --filter-bg:#405971;
+ min-width:clamp(64px,9vw,112px);
+ min-height:52px;
+ padding:8px 14px;
+ font-size:clamp(14px,1.3vw,17px);
+ font-weight:800;
+ color:#fff;
+ background:var(--filter-bg);
+ border:1px solid var(--filter-bg);
+ border-radius:12px;
+ box-shadow:0 2px 6px #17395726;
+}
+.site .property-map-view .map-filters [data-kind="land"] {--filter-bg:#a32136}
+.site .property-map-view .map-filters [data-kind="house"] {--filter-bg:#16578f}
+.site .property-map-view .map-filters button[aria-pressed="true"] {box-shadow:inset 0 0 0 2px #fff,0 2px 6px #17395726}
+.site .property-map-view .map-filters button:hover {filter:brightness(1.13)}
+.site .property-map-view .map-filters button:focus-visible {outline:2px solid currentColor;outline-offset:-5px}
+
+.site .property-map-view .map-color-legend {
+ color:var(--ink);
+ font-size:14px;
+ line-height:1.9;
+}
+.map-legend-house,.map-legend-land {white-space:nowrap}
+.map-legend-house {color:#18598f}
+.map-legend-land {color:#a32136}
+:root[data-theme="dark"] .map-legend-house {color:#9ed0ff}
+:root[data-theme="dark"] .map-legend-land {color:#ffabb4}
+
+.evaz-map-pin.pin-land.tone-0 {--pin-fill:#75182b}
+.evaz-map-pin.pin-land.tone-1 {--pin-fill:#9e1b32}
+.evaz-map-pin.pin-land.tone-2 {--pin-fill:#bd2941}
+.evaz-map-pin.pin-land.tone-3 {--pin-fill:#f1a5ad;--pin-ink:#5b1123}
+.evaz-map-pin.pin-land.tone-4 {--pin-fill:#f9cdd1;--pin-ink:#77142b}
+.evaz-map-pin.pin-land {--pin-dot:#c6233e}
+
+.evaz-map-pin.pin-house.tone-0 {--pin-fill:#143656}
+.evaz-map-pin.pin-house.tone-1 {--pin-fill:#184e7e}
+.evaz-map-pin.pin-house.tone-2 {--pin-fill:#236bad}
+.evaz-map-pin.pin-house.tone-3 {--pin-fill:#8fc4ee;--pin-ink:#123b61}
+.evaz-map-pin.pin-house.tone-4 {--pin-fill:#c9e6fa;--pin-ink:#143f65}
+.evaz-map-pin.pin-house {--pin-dot:#236bad}
+
+@media(max-width:900px){
+ .site .property-map-view .map-filters {width:100%}
+}
