@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {mkdtemp,writeFile,rm,readFile} from 'node:fs/promises';import {dirname,join} from 'node:path';import {fileURLToPath,pathToFileURL} from 'node:url';import {build} from 'vite';import react from '@vitejs/plugin-react';
 const {JSDOM}=await import(process.env.JSDOM_MODULE||'jsdom');
-test('native RTL rail: paired mobile scrolling, desktop controls, drag safety and motion preference',async t=>{
+test('native RTL rail: single-card mobile scrolling, desktop controls, drag safety and motion preference',async t=>{
  const root=dirname(fileURLToPath(new URL('../package.json',import.meta.url))),folder=await mkdtemp(join(root,'.qa-carousel-'));const saved=new Map();let dom,instance;const realNow=Date.now;
  const put=(key,value)=>{saved.set(key,Object.getOwnPropertyDescriptor(globalThis,key));Object.defineProperty(globalThis,key,{value,configurable:true,writable:true})};
  try{
@@ -18,15 +18,15 @@ test('native RTL rail: paired mobile scrolling, desktop controls, drag safety an
   const {Carousel,act,createElement:h,createRoot}=await import(pathToFileURL(join(folder,'test.mjs')));
   const items=Array.from({length:8},(_,i)=>({public_code:String(i+1),property_type:'زمین',property_code:'raw_land',asking_price_toman:6000000000,region:'بردسپی',area_m2:200}));
   instance=createRoot(document.querySelector('#root'));let opened='';await act(async()=>instance.render(h(Carousel,{items,onOpen:p=>opened=p.public_code})));const viewport=document.querySelector('.carousel-viewport');
-  await t.test('one real link per property; mobile advances two cards smoothly',async()=>{
+  await t.test('one real link per property; mobile advances one card smoothly',async()=>{
    assert.equal(document.querySelectorAll('.listing-card').length,8);assert.equal(document.querySelector('.slide-prev').disabled,true);
-   await act(async()=>document.querySelector('.slide-next').click());assert.deepEqual(calls.at(-1),{left:-324,behavior:'smooth'});assert.equal(viewport.scrollLeft,-324);
+   await act(async()=>document.querySelector('.slide-next').click());assert.deepEqual(calls.at(-1),{left:-162,behavior:'smooth'});assert.equal(viewport.scrollLeft,-162);
    await act(async()=>document.querySelector('.slide-prev').click());assert.equal(viewport.scrollLeft,0);
   });
   await t.test('touch is not intercepted and manual interaction suspends autoplay',async()=>{
    const touch=new window.Event('touchstart',{bubbles:true,cancelable:true});await act(async()=>viewport.dispatchEvent(touch));assert.equal(touch.defaultPrevented,false);
    await act(async()=>{time=14999;for(const fn of timers.values())fn()});assert.equal(viewport.scrollLeft,0);
-   await act(async()=>{time=15000;for(const fn of timers.values())fn()});assert.equal(viewport.scrollLeft,-324);
+   await act(async()=>{time=15000;for(const fn of timers.values())fn()});assert.equal(viewport.scrollLeft,-162);
   });
   await t.test('desktop moves one card and respects reduced motion',async()=>{
    width=1440;await act(async()=>document.querySelector('.slide-prev').click());assert.equal(calls.at(-1).left,162);
@@ -43,8 +43,8 @@ test('native RTL rail: paired mobile scrolling, desktop controls, drag safety an
    total=360;await act(async()=>{for(const fn of observers)fn()});assert.equal(document.querySelector('.rail-navigation'),null);
    await act(async()=>instance.render(h(Carousel,{items:items.slice(0,1),onOpen:()=>{}})));assert.equal(document.querySelectorAll('.listing-card').length,1);
   });
-  await t.test('mobile width leaves a partial card and uses native two-card snap groups',async()=>{
-   const css=await readFile(join(root,'src/shared/listing-rail.css'),'utf8');assert.match(css,/overflow-x:auto/);assert.match(css,/2\.15/);assert.match(css,/nth-child\(2n\+1\)/);assert.match(css,/scroll-snap-stop:always/);
+  await t.test('mobile width leaves a partial card and uses native single-card snapping',async()=>{
+   const css=await readFile(join(root,'src/shared/listing-rail.css'),'utf8');assert.match(css,/overflow-x:auto/);assert.match(css,/100% - 32px/);assert.match(css,/scroll-snap-stop:always/);
   });
  }finally{if(instance)await (await import('react')).act(async()=>instance.unmount());Date.now=realNow;dom?.window.close();for(const [key,value]of saved){if(value)Object.defineProperty(globalThis,key,value);else delete globalThis[key]}await rm(folder,{recursive:true,force:true})}
 });
