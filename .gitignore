@@ -25,6 +25,3 @@ htmlcov/
 .DS_Store
 Thumbs.db
 *.log
-
-cloudflare-web-dist/
-.wrangler/
