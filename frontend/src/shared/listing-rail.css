@@ -165,6 +165,7 @@
 
 .listing-open:is(:hover, :focus-visible) .featured-listing-action { filter: brightness(1.13); }
 
+
 @media (max-width: 900px) {
   .site.mobile-site .featured .horizontal-listings .carousel-track .featured-listing-body { padding: 5px; gap: 4px; }
   .site.mobile-site .featured .horizontal-listings .carousel-track .featured-listing-body h3 {
@@ -192,7 +193,14 @@
     max-width: 100%;
     line-height: 1.35;
   }
-  .featured-listing-price > span > :is(b, small) { letter-spacing: normal; }
+  .featured-listing-price > span > :is(b, small) {
+    font-family: Tahoma, Arial, sans-serif;
+    font-weight: 500;
+    letter-spacing: normal;
+    min-width: 0;
+  }
+  .featured-listing-price > span > b { white-space: normal; overflow-wrap: anywhere; }
+  .featured-listing-price > span > small { white-space: nowrap; }
   .featured-listing-price > svg, .featured-listing-facts svg { display: none; }
   .featured-listing-location { gap: 3px; font-size: 9px; padding: 3px 4px; }
   .featured-listing-location > span { min-width: 0; }
