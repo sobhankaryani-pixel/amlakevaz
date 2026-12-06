@@ -85,6 +85,7 @@ class SellerSubmissionIn(BaseModel):
     building_area_m2: float | None = Field(default=None, gt=0)
     land_length_m: float | None = Field(default=None, gt=0)
     land_width_m: float | None = Field(default=None, gt=0)
+    land_frontage_type: Literal['تک بر', 'دو بر', 'دو کله'] | None = None
     commercial_area_m2: float | None = Field(default=None, gt=0)
     street_frontage_m: float | None = Field(default=None, gt=0)
     usage_type: str | None = None
@@ -110,6 +111,7 @@ class SellerSubmissionIn(BaseModel):
             raise ValueError('نوع ملک معتبر نیست')
         area=self.commercial_area_m2 if self.kind=='shop' else self.building_area_m2 if self.kind in ('apartment','mehr','national') else self.area_m2
         if not area:raise ValueError('متراژ را وارد کنید')
+        if self.kind!='land':self.land_frontage_type=None
         if (self.latitude is None)!=(self.longitude is None):raise ValueError('هر دو مختصات باید با هم وارد شوند')
         for value,allowed in [(self.usage_type,('مسکونی','تجاری')),(self.house_condition,HOUSE_CONDITIONS),(self.mehr_section,('محلی','فرهنگیان')),(self.mehr_level,('بالا','پایین')),(self.national_phase,('1','2','3','4','5')),(self.national_level,('بالا','پایین','نامشخص')),(self.national_stage,NATIONAL_STAGES)]:
             if value and value not in allowed:raise ValueError('مشخصات اختیاری معتبر نیست')
@@ -488,6 +490,7 @@ class DirectPropertyIn(BaseModel):
     longitude: float | None = Field(default=None, ge=-180, le=180)
     land_length_m: float | None = Field(default=None, gt=0)
     land_width_m: float | None = Field(default=None, gt=0)
+    land_frontage_type: Literal['تک بر', 'دو بر', 'دو کله'] | None = None
     mehr_section: str | None = None
     mehr_level: str | None = None
     house_condition: str | None = None
@@ -578,6 +581,9 @@ def create_direct_property(payload: DirectPropertyIn, user=Depends(require_roles
                    payload.land_length_m,payload.land_width_m,payload.mehr_section,payload.mehr_level,
                    payload.house_condition,payload.floor_count,payload.cover_photo_url)).fetchone()
                 conn.execute('UPDATE app.properties SET media=%s,cover_photo_url=COALESCE(%s,cover_photo_url) WHERE id=%s',(Jsonb([x.model_dump() for x in payload.media]),next((x.url for x in payload.media if x.kind=='image'),None),row['id']))
+                frontage = payload.land_frontage_type if 'land_frontage_type' in payload.model_fields_set else ((source['details'] or {}).get('land_frontage_type') if source else None)
+                if frontage is not None:
+                    conn.execute('UPDATE app.properties SET land_frontage_type=%s WHERE id=%s',(frontage,row['id']))
                 record = conn.execute("""INSERT INTO app.market_records
                   (property_id,record_month,property_type_id,region_id,region_name_snapshot,status,is_public)
                   VALUES (%s,CURRENT_DATE,%s,%s,%s,'verified',true) RETURNING id""",
@@ -652,6 +658,8 @@ def update_direct_property(public_code: str, payload: DirectPropertyIn,
                  payload.land_length_m,payload.land_width_m,payload.mehr_section,payload.mehr_level,
                  payload.house_condition,payload.floor_count,payload.cover_photo_url,row['id']))
             conn.execute('UPDATE app.properties SET media=%s,cover_photo_url=COALESCE(%s,cover_photo_url) WHERE id=%s',(Jsonb([x.model_dump() for x in payload.media]),next((x.url for x in payload.media if x.kind=='image'),None),row['id']))
+            if 'land_frontage_type' in payload.model_fields_set:
+                conn.execute('UPDATE app.properties SET land_frontage_type=%s WHERE id=%s',(payload.land_frontage_type,row['id']))
             conn.execute('''UPDATE app.market_records SET property_type_id=%s,region_id=%s,region_name_snapshot=%s
                 WHERE property_id=%s''', (payload.property_type_id,payload.region_id,region['name'],row['id']))
             if listing['asking_price_toman'] != payload.asking_price_toman:
@@ -826,6 +834,7 @@ def list_direct_properties(offset:int=Query(default=0,ge=0,le=2000000000),limit:
           p.private_address AS address,p.public_notes AS notes,p.street_width,p.street_frontage_m,
           p.mehr_block,p.floor AS mehr_floor,p.mehr_unit,p.national_phase,p.national_block,p.national_level,p.national_stage,
           p.national_notes,p.build_year,p.bedrooms,p.land_length_m,p.land_width_m,p.mehr_section,
+          to_jsonb(p)->>'land_frontage_type' AS land_frontage_type,
           p.mehr_level,p.house_condition,p.floor_count,p.cover_photo_url,p.media,p.updated_at,p.latitude,p.longitude,
           COALESCE((to_jsonb(p)->>'sample_photo_index')::integer, 0) AS sample_photo_index,
           """ + SAMPLE_LAND_FRONTS_SQL + """ AS sample_land_fronts,

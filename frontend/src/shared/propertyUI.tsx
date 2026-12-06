@@ -8,10 +8,26 @@ import {useEffect,useRef,useState} from 'react';
 
 export const contact='https://wa.me/989212745755';
 export type Page='home'|'listings'|'map'|'index'|'areas'|'register'|'account'|'about'|'contact'|'property'|'agency'|'notfound';
-export type Property={sample_photo_index?:number;sample_land_fronts?:number;public_code:string;property_code:string;property_type:string;region:string|null;region_key:string|null;neighborhood:string|null;area_m2:number|null;building_area_m2:number|null;commercial_area_m2:number|null;bedrooms:number|null;mehr_section:string|null;mehr_level:string|null;usage_type:string|null;house_condition:string|null;floor_count:number|null;national_phase:string|null;national_block:string|null;national_level:string|null;national_stage:string|null;latitude:number|null;longitude:number|null;cover_photo_url:string|null;asking_price_toman:number;published_at:string|null};
+export type Property={sample_photo_index?:number;sample_land_fronts?:number;land_frontage_type?:string|null;public_code:string;property_code:string;property_type:string;region:string|null;region_key:string|null;neighborhood:string|null;area_m2:number|null;building_area_m2:number|null;commercial_area_m2:number|null;bedrooms:number|null;mehr_section:string|null;mehr_level:string|null;usage_type:string|null;house_condition:string|null;floor_count:number|null;national_phase:string|null;national_block:string|null;national_level:string|null;national_stage:string|null;latitude:number|null;longitude:number|null;cover_photo_url:string|null;asking_price_toman:number;published_at:string|null};
 export const money=(n:number)=>`${n.toLocaleString('fa-IR')} تومان`;
 export const propertyKinds=[{value:'all',label:'همهٔ املاک'},{value:'land',label:'زمین'},{value:'villa',label:'خانهٔ ویلایی'},{value:'apartment',label:'آپارتمان'},{value:'mehr',label:'مسکن مهر'},{value:'national',label:'مسکن ملی'},{value:'shop',label:'مغازه'},{value:'garden',label:'باغ شهری'}];
 export function kindOf(p:Property){const c=p.property_code;return c==='urban_garden'?'garden':c==='mehr_housing'?'mehr':c==='national_housing'?'national':c==='apartment'?'apartment':['shop','commercial'].includes(c)?'shop':['villa_house','villa'].includes(c)?'villa':'land'}
+export function isLandListing(item:Property){
+ return ['raw_land','commercial_land','land'].includes(item.property_code);
+}
+
+export function landUnitPrice(total:number,area:number|null){
+ if(!area||area<=0||!Number.isFinite(area)||total<=0||!Number.isFinite(total))return '';
+ const unit=total/area;
+ const format=new Intl.NumberFormat('fa-IR',{maximumFractionDigits:1});
+ return unit>=1000000?`متری ${format.format(unit/1000000)} میلیون تومان`:`متری ${format.format(unit)} تومان`;
+}
+
+function listingType(item:Property){
+ if(isLandListing(item))return item.property_code==='commercial_land'||item.usage_type==='تجاری'?'زمین تجاری':'زمین مسکونی';
+ return propertyKinds.find(kind=>kind.value===kindOf(item))?.label.replace('خانهٔ ویلایی','خانه ویلایی')||item.property_type;
+}
+
 export function facts(p:Property){const v:string[]=[];if(p.national_phase)v.push(`فاز ${p.national_phase}`);if(p.national_block)v.push(`بلوک ${p.national_block}`);if(p.national_level)v.push(`طبقهٔ ${p.national_level}`);if(p.national_stage)v.push(p.national_stage);if(p.area_m2)v.push(`${Number(p.area_m2).toLocaleString('fa-IR')} متر زمین`);if(p.building_area_m2)v.push(`${Number(p.building_area_m2).toLocaleString('fa-IR')} متر زیربنا`);if(p.commercial_area_m2)v.push(`${Number(p.commercial_area_m2).toLocaleString('fa-IR')} متر مغازه`);if(p.bedrooms!=null)v.push(`${Number(p.bedrooms).toLocaleString('fa-IR')} خواب`);if(p.mehr_level)v.push(`طبقهٔ ${p.mehr_level}`);if(p.mehr_section)v.push(`بخش ${p.mehr_section}`);if(p.usage_type)v.push(`کاربری ${p.usage_type}`);return v.slice(0,3)}
 export function imageUrl(p:Property){return p.cover_photo_url?.startsWith('https://')?mediaUrl(p.cover_photo_url):null}
 const featuredIcons = {
@@ -29,15 +45,15 @@ function FeaturedListingBody({item}:{item:Property}){
  const kind=kindOf(item);
  const area=(kind==='land'||kind==='garden')?item.area_m2:item.building_area_m2||item.commercial_area_m2||item.area_m2;
  const details=facts(item).filter(value=>!value.startsWith('کاربری ')&&!/ متر (زمین|زیربنا|مغازه)$/.test(value));
- const secondary=item.usage_type||details[0];
+ const secondary=isLandListing(item)?item.land_frontage_type:details[0];
  const location=[item.region,item.neighborhood!==item.region?item.neighborhood:null].filter(Boolean).join('، ')||'اوز';
  return <div className="listing-body featured-listing-body">
-  <h3>{item.property_type} در {item.neighborhood||item.region||'اوز'}</h3>
+  <h3>{listingType(item)}</h3>
+  <div className="featured-listing-location"><span><FeaturedIcon name="pin"/>{location}</span><small>کد {item.public_code}</small></div>
   {(area||secondary)&&<div className="featured-listing-facts">
-   {!!area&&<span><FeaturedIcon name="area"/>{Number(area).toLocaleString('fa-IR')} متر مربع</span>}
+   {!!area&&<span><FeaturedIcon name="area"/><span>{Number(area).toLocaleString('fa-IR')} <span className="featured-area-full">متر مربع</span><abbr className="featured-area-short" title="متر مربع">م²</abbr></span></span>}
    {secondary&&<span><FeaturedIcon name="layers"/>{secondary}</span>}
   </div>}
-  <div className="featured-listing-location"><span><FeaturedIcon name="pin"/>{location}</span><small>کد {item.public_code}</small></div>
   <strong className="listing-price featured-listing-price"><FeaturedIcon name="price"/><span><b>{Number(item.asking_price_toman).toLocaleString('fa-IR')}</b> <small>تومان</small></span></strong>
   <span className="featured-listing-action">مشاهدهٔ آگهی</span>
  </div>;

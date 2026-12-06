@@ -30,7 +30,7 @@
  .site.mobile-site .featured .section-heading{padding:10px 12px;gap:8px}
  .site.mobile-site .featured .section-heading h2{font-size:18px;line-height:1.6;margin:3px 0}
  .site.mobile-site .featured .section-heading>.link-button{font-size:12px;max-width:96px;line-height:1.8}
- .site.mobile-site .featured .horizontal-listings.carousel{--rail-gap:10px;--card-width:calc(100% - 32px)}
+ .site.mobile-site .featured .horizontal-listings.carousel{--rail-gap:10px;--card-width:calc((100% - 20px)/2.5)}
  .site.mobile-site .featured .horizontal-listings .carousel-viewport{padding:12px 10px 10px;scroll-padding-inline:10px}
  .site.mobile-site .featured .horizontal-listings .carousel-track>.listing-card{scroll-snap-align:start;scroll-snap-stop:always}
  .site.mobile-site .featured .horizontal-listings .carousel-track .listing-image{height:112px;min-height:0}
@@ -70,7 +70,7 @@
   --listing-body-gold: #9c6500;
   --listing-tile: #faf6ef;
   --listing-tile-line: #e8dfd1;
-  --listing-location-bg: #fbf0df;
+  --listing-location-bg: #ffebc5;
   gap: 8px;
   color: var(--listing-body-ink);
 }
@@ -127,6 +127,8 @@
   align-items: center;
   gap: 5px;
   background: var(--listing-location-bg);
+  border: 1px solid var(--listing-tile-line);
+  font-weight: 750;
   padding: 5px 7px;
   border-radius: 8px;
   font-size: 11px;
@@ -163,14 +165,20 @@
 
 .listing-open:is(:hover, :focus-visible) .featured-listing-action { filter: brightness(1.13); }
 
+.featured-area-short { display: none; }
+
 @media (max-width: 900px) {
-  .site .featured .horizontal-listings .carousel-track .featured-listing-body { gap: 6px; }
+  .site .featured .horizontal-listings .carousel-track .featured-listing-body { padding: 5px; gap: 6px; }
   .featured-listing-facts { gap: 4px; }
-  .featured-listing-facts { grid-template-columns: minmax(max-content, 1fr); grid-auto-columns: minmax(0, 1fr); }
-  .featured-listing-facts > span:first-child { white-space: nowrap; }
-  .featured-listing-facts > span { min-height: 31px; font-size: 12px; }
-  .site .featured .horizontal-listings .carousel-track .featured-listing-body .featured-listing-price { min-height: 33px; font-size: 14px; }
-  .featured-listing-price > span { white-space: nowrap; }
+  .featured-listing-facts > span { white-space: nowrap; }
+  .featured-listing-facts > span { min-height: 28px; font-size: 10px; padding: 2px; gap: 2px; }
+  .site .featured .horizontal-listings .carousel-track .featured-listing-body .featured-listing-price { min-height: 29px; font-size: clamp(9px, 2.65vw, 12px); padding: 2px; }
+  .featured-listing-price > span { white-space: nowrap; letter-spacing: 0; }
+  .featured-listing-price > svg, .featured-listing-facts svg, .featured-area-full { display: none; }
+  .featured-area-short { display: inline; text-decoration: none; }
+  .featured-listing-location { gap: 3px; font-size: 9px; }
+  .featured-listing-location > span { min-width: 0; }
+  .featured-listing-location > span > svg { width: 10px; height: 10px; }
   .featured-listing-action { min-height: 34px; }
   .featured-listing-body svg { width: 14px; height: 14px; }
   .featured-listing-location { padding-inline: 5px; }

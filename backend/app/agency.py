@@ -207,6 +207,11 @@ def publish(conn,file,data,user):
  if not kind or not region:raise HTTPException(422,'نوع ملک و منطقه را کامل کنید؛ منطقه برای انتشار لازم است.')
  fields={'latitude':data.get('latitude'),'longitude':data.get('longitude'),'property_type_id':kind['id'],'region_id':region['id'],'general_area':data.get('neighborhood'),'area_m2':data.get('area_m2'),'building_area_m2':data.get('building_area_m2'),'commercial_area_m2':data.get('commercial_area_m2'),'usage_type':data.get('usage_type'),'public_notes':data.get('extra_details'),'land_length_m':data.get('land_length_m'),'land_width_m':data.get('land_width_m'),'street_frontage_m':data.get('street_frontage_m'),'house_condition':data.get('house_condition'),'bedrooms':data.get('bedrooms'),'floor_count':data.get('floor_count'),'build_year':data.get('build_year'),'mehr_section':data.get('mehr_section'),'mehr_level':data.get('mehr_level'),'national_phase':data.get('national_phase'),'national_block':data.get('national_block'),'national_level':data.get('national_level'),'national_stage':data.get('national_stage'),'media':Jsonb(data.get('media',[])),'cover_photo_url':next((m['url'] for m in data.get('media',[]) if m['kind']=='image'),None),'status':'آگهی فروش'}
  property_id=file['property_id']
+ frontage=data.get('land_frontage_type')
+ if frontage is not None or (property_id and conn.execute(
+  "SELECT to_jsonb(p)->>'land_frontage_type' AS frontage FROM app.properties p WHERE id=%s",(property_id,)
+ ).fetchone()['frontage'] is not None):
+  fields['land_frontage_type']=frontage
  if not property_id:
   fields={'public_code':allocate_code(conn),**fields}
   property_id=conn.execute('INSERT INTO app.properties('+','.join(fields)+') VALUES ('+','.join(['%s']*len(fields))+') RETURNING id',tuple(fields.values())).fetchone()['id']

@@ -44,7 +44,7 @@ test('native RTL rail: single-card mobile scrolling, desktop controls, drag safe
    await act(async()=>instance.render(h(Carousel,{items:items.slice(0,1),onOpen:()=>{}})));assert.equal(document.querySelectorAll('.listing-card').length,1);
   });
   await t.test('mobile width leaves a partial card and uses native single-card snapping',async()=>{
-   const css=await readFile(join(root,'src/shared/listing-rail.css'),'utf8');assert.match(css,/overflow-x:auto/);assert.match(css,/100% - 32px/);assert.match(css,/scroll-snap-stop:always/);
+   const css=await readFile(join(root,'src/shared/listing-rail.css'),'utf8');assert.match(css,/overflow-x:auto/);assert.match(css,/2\.5/);assert.match(css,/scroll-snap-stop:always/);
   });
  }finally{if(instance)await (await import('react')).act(async()=>instance.unmount());Date.now=realNow;dom?.window.close();for(const [key,value]of saved){if(value)Object.defineProperty(globalThis,key,value);else delete globalThis[key]}await rm(folder,{recursive:true,force:true})}
 });

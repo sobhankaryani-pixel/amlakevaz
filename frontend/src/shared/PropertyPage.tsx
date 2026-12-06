@@ -9,7 +9,7 @@ import {applyMetadata} from './seo';
 import {canonicalPath,pageMetadata,propertyMetadata,propertyFailureMetadata} from './seoMetadata.js';
 import {fetchWithTimeout as fetch} from './http';
 import {useEffect,useState} from 'react';
-import {API,type Property} from './propertyUI';
+import {API,isLandListing,landUnitPrice,type Property} from './propertyUI';
 import {propertyPath,navigate} from './navigation';
 import {track} from './analytics';
 import type {MediaItem} from './MediaUploader';
@@ -37,12 +37,13 @@ export function PropertyContent({item,embedded=false}:{item:PropertyDetail;embed
  const [notice,setNotice]=useState(''),[active,setActive]=useState(0),[viewer,setViewer]=useState(false);
  const images=(item.media||[]).filter(x=>x.kind==='image');if(item.cover_photo_url&&!images.some(x=>x.url===item.cover_photo_url))images.unshift({url:item.cover_photo_url,kind:'image'});
  const videos=(item.media||[]).filter(x=>x.kind==='video');
- const fields:[string,unknown][]=[['نوع ملک',item.property_type],['متراژ زمین',item.area_m2?`${fmt(item.area_m2)} متر مربع`:null],['منطقه',item.region],['محله یا محدوده',item.neighborhood],['زیربنا',item.building_area_m2?`${fmt(item.building_area_m2)} مترمربع`:null],['متراژ تجاری',item.commercial_area_m2?`${fmt(item.commercial_area_m2)} مترمربع`:null],['کاربری',item.usage_type],['طول زمین',item.land_length_m?`${fmt(item.land_length_m)} متر`:null],['عرض زمین',item.land_width_m?`${fmt(item.land_width_m)} متر`:null],['تعداد خواب',item.bedrooms!=null?fmt(item.bedrooms):null],['تعداد طبقات',item.floor_count!=null?fmt(item.floor_count):null],['طبقه',item.floor!=null?fmt(item.floor):null],['سال ساخت',item.build_year?fmt(item.build_year):null],['وضعیت بنا',item.house_condition],['بخش مسکن مهر',item.mehr_section],['طبقهٔ مسکن مهر',item.mehr_level],['فاز مسکن ملی',item.national_phase],['بلوک',item.national_block],['طبقهٔ مسکن ملی',item.national_level],['مرحلهٔ ساخت',item.national_stage],['عرض گذر',item.street_width?`${fmt(item.street_width)} متر`:null],['بر ملک',item.street_frontage_m?`${fmt(item.street_frontage_m)} متر`:null],['ماه ثبت توسط مدیریت',item.registration_month]];
+ const fields:[string,unknown][]=[['نوع ملک',item.property_type],['متراژ زمین',item.area_m2?`${fmt(item.area_m2)} متر مربع`:null],['منطقه',item.region],['محله یا محدوده',item.neighborhood],['زیربنا',item.building_area_m2?`${fmt(item.building_area_m2)} مترمربع`:null],['متراژ تجاری',item.commercial_area_m2?`${fmt(item.commercial_area_m2)} مترمربع`:null],['کاربری',item.usage_type],['طول زمین',item.land_length_m?`${fmt(item.land_length_m)} متر`:null],['نوع بر زمین',isLandListing(item)?item.land_frontage_type:null],['عرض زمین',item.land_width_m?`${fmt(item.land_width_m)} متر`:null],['تعداد خواب',item.bedrooms!=null?fmt(item.bedrooms):null],['تعداد طبقات',item.floor_count!=null?fmt(item.floor_count):null],['طبقه',item.floor!=null?fmt(item.floor):null],['سال ساخت',item.build_year?fmt(item.build_year):null],['وضعیت بنا',item.house_condition],['بخش مسکن مهر',item.mehr_section],['طبقهٔ مسکن مهر',item.mehr_level],['فاز مسکن ملی',item.national_phase],['بلوک',item.national_block],['طبقهٔ مسکن ملی',item.national_level],['مرحلهٔ ساخت',item.national_stage],['عرض گذر',item.street_width?`${fmt(item.street_width)} متر`:null],['بر ملک',item.street_frontage_m?`${fmt(item.street_frontage_m)} متر`:null],['ماه ثبت توسط مدیریت',item.registration_month]];
  async function share(){
   if(sharing)return;setSharing(true);
   const url=location.origin+propertyPath(item.public_code),title=`${item.property_type} در ${item.neighborhood||item.region||'اوز'} — کد ${item.public_code}`;
   try{if(navigator.share)await navigator.share({title,url});else if(navigator.clipboard){await navigator.clipboard.writeText(url);setNotice('لینک آگهی کپی شد.')}else setNotice(url);track('share',{},item.public_code)}catch(e){if((e as Error).name!=='AbortError')setNotice(url)}finally{setSharing(false)}
  }
+ const unitPrice=isLandListing(item)?landUnitPrice(Number(item.asking_price_toman),item.area_m2):'';
  const hasMap=!embedded&&item.latitude!=null&&item.longitude!=null;
  return <article className={`property-full property-detail-card${embedded?' property-detail-embedded':''}`}>
   <header className="property-detail-heading">
@@ -51,7 +52,7 @@ export function PropertyContent({item,embedded=false}:{item:PropertyDetail;embed
   </header>
   <div className="property-detail-grid">
    <div className="property-detail-media">{images.length?<div className="property-gallery"><button type="button" className="property-photo-open" aria-label="بزرگ‌نمایی عکس‌های ملک" onClick={()=>setViewer(true)}><PreviewPhoto key={images[Math.min(active,images.length-1)].url} url={images[Math.min(active,images.length-1)].url} alt={`تصویر ملک ${item.public_code}`} main/></button>{viewer&&<PhotoViewer images={images} active={Math.min(active,images.length-1)} onChange={setActive} onClose={()=>setViewer(false)} code={item.public_code}/>}{images.length>1&&<div className="property-thumbnails">{images.map((x,i)=><button type="button" key={x.url} className={i===active?'active':''} aria-label={`نمایش عکس ${i+1}`} aria-pressed={i===active} onClick={()=>setActive(i)}><PreviewPhoto url={x.url} alt={`عکس ${i+1}`}/></button>)}</div>}</div>:<PropertySample property={item} className="property-sample-detail"/>}</div>
-   <strong className="property-full-price"><PropertyIcon name="price"/><span>{fmt(item.asking_price_toman)} تومان</span></strong>
+   <div className="property-detail-prices"><strong className="property-full-price"><PropertyIcon name="price"/><span>{fmt(item.asking_price_toman)} تومان</span></strong>{unitPrice&&<strong className="property-unit-price">{unitPrice}</strong>}</div>
    <dl className="property-facts">
     {fields.filter(([,value])=>value!=null&&value!=='').map(([label,value])=><div key={label}>
      <PropertyIcon name={factIcons[label as keyof typeof factIcons]??'layers'}/>
