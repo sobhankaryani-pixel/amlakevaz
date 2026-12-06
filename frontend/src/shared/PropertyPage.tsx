@@ -47,7 +47,7 @@ export function PropertyContent({item,embedded=false}:{item:PropertyDetail;embed
  return <article className={`property-full property-detail-card${embedded?' property-detail-embedded':''}`}>
   <header className="property-detail-heading">
    <h1>{item.property_type} در {item.neighborhood||item.region||'اوز'}</h1>
-   <span className="property-active"><PropertyIcon name="check"/>آگهی فعال</span>
+   <div className="property-heading-actions"><span className="property-active"><PropertyIcon name="check"/>آگهی فعال</span><button className="property-share-action" type="button" disabled={sharing} aria-busy={sharing} onClick={()=>void share()}>اشتراک‌گذاری آگهی</button></div>
   </header>
   <div className="property-detail-grid">
    <div className="property-detail-media">{images.length?<div className="property-gallery"><button type="button" className="property-photo-open" aria-label="بزرگ‌نمایی عکس‌های ملک" onClick={()=>setViewer(true)}><PreviewPhoto key={images[Math.min(active,images.length-1)].url} url={images[Math.min(active,images.length-1)].url} alt={`تصویر ملک ${item.public_code}`} main/></button>{viewer&&<PhotoViewer images={images} active={Math.min(active,images.length-1)} onChange={setActive} onClose={()=>setViewer(false)} code={item.public_code}/>}{images.length>1&&<div className="property-thumbnails">{images.map((x,i)=><button type="button" key={x.url} className={i===active?'active':''} aria-label={`نمایش عکس ${i+1}`} aria-pressed={i===active} onClick={()=>setActive(i)}><PreviewPhoto url={x.url} alt={`عکس ${i+1}`}/></button>)}</div>}</div>:<PropertySample property={item} className="property-sample-detail"/>}</div>
@@ -69,7 +69,7 @@ export function PropertyContent({item,embedded=false}:{item:PropertyDetail;embed
    <div><PropertyIcon name="calendar"/><span>آخرین به‌روزرسانی<time dateTime={item.updated_at||undefined}>{item.updated_at?persianDate(item.updated_at):'ثبت نشده'}</time></span></div>
    <div><PropertyIcon name="calendar"/><span>تاریخ انتشار<time dateTime={item.published_at||undefined}>{persianDate(item.published_at)}</time></span></div>
    <div><PropertyIcon name="check"/><span>آخرین بررسی موجودی<strong>{item.availability_checked_at?persianDate(item.availability_checked_at):'ثبت نشده؛ پیش از بازدید استعلام کنید.'}</strong></span></div>
-   <div className="property-detail-meta"><VisitCounts code={item.public_code}/><small>کد ملک {item.public_code}</small><button type="button" disabled={sharing} aria-busy={sharing} onClick={()=>void share()}>اشتراک‌گذاری آگهی</button></div>
+   <div className="property-detail-meta"><VisitCounts code={item.public_code}/><small>کد ملک {item.public_code}</small></div>
   </footer>
   {notice&&<p role="status" className="share-notice">{notice}</p>}
  </article>

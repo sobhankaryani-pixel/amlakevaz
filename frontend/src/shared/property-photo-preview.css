@@ -41,6 +41,24 @@
   white-space: nowrap;
 }
 
+.property-heading-actions { display: flex; align-items: center; gap: 7px; flex-shrink: 0; }
+.site .property-detail-card .property-share-action {
+  min-height: 42px;
+  padding: 6px 12px;
+  border: 1px solid #244e72;
+  border-radius: 10px;
+  background: #163650;
+  color: #fff;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 750;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.site .property-detail-card .property-share-action:hover { background: #214e74; }
+.site .property-detail-card .property-share-action:focus-visible { outline: 2px solid #1675c9; outline-offset: 3px; }
+.site .property-detail-card .property-share-action:disabled { opacity: .7; cursor: wait; }
+
 .property-symbol { flex: 0 0 auto; vertical-align: middle; }
 
 .property-detail-grid {
@@ -187,14 +205,16 @@
 .property-detail-footer > div { display: flex; align-items: center; gap: 9px; }
 .property-detail-footer time, .property-detail-footer strong { display: block; font-weight: 700; }
 .property-detail-footer .property-detail-meta { align-items: flex-end; flex-direction: column; gap: 4px; }
-.property-detail-meta button { color: inherit; background: none; border: 0; padding: 2px 0; text-decoration: underline; cursor: pointer; }
+
 
 .site .property-detail-card.property-detail-embedded .property-detail-grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: "price" "media" "facts"; }
 
 @media (max-width: 900px) {
   .site .property-full.property-detail-card { padding: 14px !important; border-radius: 16px; }
   .property-detail-heading { flex-direction: column-reverse; gap: 5px; margin-bottom: 12px; }
-  .property-active { align-self: flex-end; font-size: 12px; padding: 4px 8px; border-radius: 8px; }
+  .property-heading-actions { align-self: flex-end; }
+  .site .property-detail-card .property-share-action { min-height: 44px; font-size: 12px; }
+  .property-active { font-size: 12px; padding: 4px 8px; border-radius: 8px; }
   .property-active .property-symbol { width: 16px; height: 16px; }
   .site .property-detail-card .property-detail-heading h1 { font-size: clamp(21px, 5.6vw, 27px); }
   .property-detail-grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: "price" "media" "map" "facts"; gap: 10px; }
