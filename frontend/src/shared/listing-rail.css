@@ -30,7 +30,7 @@
  .site.mobile-site .featured .section-heading{padding:10px 12px;gap:8px}
  .site.mobile-site .featured .section-heading h2{font-size:18px;line-height:1.6;margin:3px 0}
  .site.mobile-site .featured .section-heading>.link-button{font-size:12px;max-width:96px;line-height:1.8}
- .site.mobile-site .featured .horizontal-listings.carousel{--rail-gap:10px;--card-width:calc((100% - 20px)/2.5)}
+ .site.mobile-site .featured .horizontal-listings.carousel{--rail-gap:10px;--card-width:calc((100% - 26px)/2)}
  .site.mobile-site .featured .horizontal-listings .carousel-viewport{padding:12px 10px 10px;scroll-padding-inline:10px}
  .site.mobile-site .featured .horizontal-listings .carousel-track>.listing-card{scroll-snap-align:start;scroll-snap-stop:always}
  .site.mobile-site .featured .horizontal-listings .carousel-track .listing-image{height:112px;min-height:0}
@@ -167,22 +167,35 @@
 
 
 @media (max-width: 900px) {
-  .site.mobile-site .featured .horizontal-listings .carousel-track .featured-listing-body { padding: 5px; gap: 4px; }
+  .site.mobile-site .featured .horizontal-listings .carousel-track .featured-listing-body {
+    padding: 6px;
+    gap: 5px;
+  }
   .site.mobile-site .featured .horizontal-listings .carousel-track .featured-listing-body h3 {
     min-height: 0;
     margin: 0;
-    font-size: 13px;
-    line-height: 1.55;
+    font-size: clamp(14px, 4.1vw, 17px);
+    line-height: 1.5;
   }
   .featured-listing-facts { gap: 3px; margin-top: 0; }
-  .featured-listing-facts > span { min-height: 24px; font-size: 10px; padding: 2px; gap: 2px; white-space: normal; }
-  .featured-listing-facts:has(> span + span) { grid-auto-columns: minmax(0, 1fr); grid-template-columns: minmax(0, 1.35fr); }
-  .featured-listing-facts > span > span { min-width: 0; overflow-wrap: normal; }
-  .site.mobile-site .featured .horizontal-listings .carousel-track .featured-listing-body .featured-listing-price {
-    min-height: 27px;
-    font-size: clamp(9px, 2.65vw, 11px);
-    padding: 2px 3px;
+  .featured-listing-facts > span {
+    min-height: 29px;
+    padding: 3px 2px;
+    gap: 3px;
+    font-size: 12px;
   }
+  .featured-listing-facts:has(> span + span) {
+    grid-template-columns: minmax(0, 1.45fr);
+  }
+  .featured-listing-facts > span > span { min-width: 0; overflow-wrap: normal; }
+  .featured-listing-facts > span > svg { width: 15px; height: 15px; }
+  .site.mobile-site .featured .horizontal-listings .carousel-track .featured-listing-body .featured-listing-price {
+    min-height: 30px;
+    font-size: clamp(11px, 3.25vw, 14px);
+    padding: 3px;
+    flex-wrap: nowrap;
+  }
+  .featured-listing-price > svg { width: 14px; height: 14px; }
   .featured-listing-price > span {
     display: flex;
     flex-wrap: wrap;
@@ -194,17 +207,15 @@
     line-height: 1.35;
   }
   .featured-listing-price > span > :is(b, small) {
-    font-family: Tahoma, Arial, sans-serif;
-    font-weight: 500;
+    font-family: inherit;
     letter-spacing: normal;
     min-width: 0;
   }
-  .featured-listing-price > span > b { white-space: normal; overflow-wrap: anywhere; }
-  .featured-listing-price > span > small { white-space: nowrap; }
-  .featured-listing-price > svg, .featured-listing-facts svg { display: none; }
-  .featured-listing-location { gap: 3px; font-size: 9px; padding: 3px 4px; }
+  .featured-listing-price > span > b { font-weight: 750; white-space: normal; overflow-wrap: anywhere; }
+  .featured-listing-price > span > small { font-size: .8em; white-space: nowrap; }
+  .featured-listing-location { gap: 4px; font-size: 12px; padding: 4px; }
   .featured-listing-location > span { min-width: 0; }
   .featured-location-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .featured-listing-location > span > svg { width: 10px; height: 10px; }
-  .featured-listing-action { min-height: 32px; margin-top: auto; font-size: 12px; }
+  .featured-listing-location > span > svg { width: 14px; height: 14px; }
+  .featured-listing-action { min-height: 34px; margin-top: auto; font-size: 13px; }
 }
