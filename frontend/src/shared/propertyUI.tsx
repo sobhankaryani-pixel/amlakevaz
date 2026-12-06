@@ -49,9 +49,9 @@ function FeaturedListingBody({item}:{item:Property}){
  const location=[item.region,item.neighborhood!==item.region?item.neighborhood:null].filter(Boolean).join('، ')||'اوز';
  return <div className="listing-body featured-listing-body">
   <h3>{listingType(item)}</h3>
-  <div className="featured-listing-location"><span><FeaturedIcon name="pin"/>{location}</span><small>کد {item.public_code}</small></div>
+  <div className="featured-listing-location"><span><FeaturedIcon name="pin"/><span className="featured-location-name" title={location}>{location}</span></span><small>کد {item.public_code}</small></div>
   {(area||secondary)&&<div className="featured-listing-facts">
-   {!!area&&<span><FeaturedIcon name="area"/><span>{Number(area).toLocaleString('fa-IR')} <span className="featured-area-full">متر مربع</span><abbr className="featured-area-short" title="متر مربع">م²</abbr></span></span>}
+   {!!area&&<span><FeaturedIcon name="area"/><span>{Number(area).toLocaleString('fa-IR')} متر مربع</span></span>}
    {secondary&&<span><FeaturedIcon name="layers"/>{secondary}</span>}
   </div>}
   <strong className="listing-price featured-listing-price"><FeaturedIcon name="price"/><span><b>{Number(item.asking_price_toman).toLocaleString('fa-IR')}</b> <small>تومان</small></span></strong>
