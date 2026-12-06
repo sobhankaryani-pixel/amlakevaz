@@ -32,7 +32,6 @@ export function facts(p:Property){const v:string[]=[];if(p.national_phase)v.push
 export function imageUrl(p:Property){return p.cover_photo_url?.startsWith('https://')?mediaUrl(p.cover_photo_url):null}
 const featuredIcons = {
  area: 'M9 3H3v6m12-6h6v6M3 15v6h6m12-6v6h-6',
- layers: 'm12 3 10 5-10 5L2 8l10-5ZM2 12l10 5 10-5M2 16l10 5 10-5',
  pin: 'M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z M15 10a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z',
  price: 'M21 6c0 2-4 4-9 4S3 8 3 6s4-4 9-4 9 2 9 4ZM3 6v5c0 2 4 4 9 4s9-2 9-4V6M3 11v5c0 2 4 4 9 4s9-2 9-4v-5',
 } as const;
@@ -43,16 +42,19 @@ function FeaturedIcon({name}:{name:keyof typeof featuredIcons}){
 
 function FeaturedListingBody({item}:{item:Property}){
  const kind=kindOf(item);
- const area=(kind==='land'||kind==='garden')?item.area_m2:item.building_area_m2||item.commercial_area_m2||item.area_m2;
- const details=facts(item).filter(value=>!value.startsWith('کاربری ')&&!/ متر (زمین|زیربنا|مغازه)$/.test(value));
- const secondary=isLandListing(item)?item.land_frontage_type:details[0];
+ const isHome=['villa','apartment','mehr','national'].includes(kind);
+ const area=(kind==='land'||kind==='garden')?item.area_m2:item.commercial_area_m2||item.area_m2;
+ const homeAreas=[['زمین',item.area_m2],['زیربنا',item.building_area_m2]] as const;
  const location=[item.region,item.neighborhood!==item.region?item.neighborhood:null].filter(Boolean).join('، ')||'اوز';
  return <div className="listing-body featured-listing-body">
   <h3>{listingType(item)}</h3>
   <div className="featured-listing-location"><span><FeaturedIcon name="pin"/><span className="featured-location-name" title={location}>{location}</span></span><small>کد {item.public_code}</small></div>
-  {(area||secondary)&&<div className="featured-listing-facts">
-   {!!area&&<span><FeaturedIcon name="area"/><span>{Number(area).toLocaleString('fa-IR')} متر مربع</span></span>}
-   {secondary&&<span><FeaturedIcon name="layers"/>{secondary}</span>}
+  {isHome&&(item.area_m2||item.building_area_m2)?<div className="featured-listing-facts featured-listing-home-areas">
+   {homeAreas.map(([label,value])=>value?<span key={label} aria-label={`${label} ${Number(value).toLocaleString('fa-IR')} متر مربع`}>
+    <small>{label}</small> {Number(value).toLocaleString('fa-IR')} متر
+   </span>:null)}
+  </div>:!isHome&&!!area&&<div className="featured-listing-facts">
+   <span><FeaturedIcon name="area"/><span>{Number(area).toLocaleString('fa-IR')} متر مربع</span></span>
   </div>}
   <strong className="listing-price featured-listing-price"><FeaturedIcon name="price"/><span><b>{Number(item.asking_price_toman).toLocaleString('fa-IR')}</b> <small>تومان</small></span></strong>
   <span className="featured-listing-action">مشاهدهٔ آگهی</span>

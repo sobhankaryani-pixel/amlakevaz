@@ -119,6 +119,10 @@
   font-weight: 750;
 }
 
+.featured-listing-facts:not(.featured-listing-home-areas) > span { font-size: 14px; white-space: nowrap; }
+.featured-listing-home-areas > span { gap: 3px; white-space: nowrap; }
+.featured-listing-home-areas small { font-size: .85em; }
+
 .featured-listing-body svg { flex: 0 0 auto; color: var(--listing-body-gold); width: 17px; height: 17px; }
 
 .featured-listing-location {
@@ -184,9 +188,7 @@
     gap: 3px;
     font-size: 12px;
   }
-  .featured-listing-facts:has(> span + span) {
-    grid-template-columns: minmax(0, 1.45fr);
-  }
+  .featured-listing-home-areas > span { font-size: clamp(9px, 2.85vw, 12px); gap: 2px; }
   .featured-listing-facts > span > span { min-width: 0; overflow-wrap: normal; }
   .featured-listing-facts > span > svg { width: 15px; height: 15px; }
   .site.mobile-site .featured .horizontal-listings .carousel-track .featured-listing-body .featured-listing-price {
