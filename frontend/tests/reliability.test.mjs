@@ -5,12 +5,12 @@ test('recovery, real links, account connectivity and mobile photo navigation',as
  const root=dirname(fileURLToPath(new URL('../package.json',import.meta.url))),folder=await mkdtemp(join(root,'.qa-reliability-'));const saved=new Map();let dom,instance;
  const put=(name,value)=>{saved.set(name,Object.getOwnPropertyDescriptor(globalThis,name));Object.defineProperty(globalThis,name,{value,configurable:true,writable:true})};
  try{
-  await writeFile(join(folder,'entry.tsx'),`export {PropertyContent} from '../src/shared/PropertyPage';export {ListingCard} from '../src/shared/propertyUI';export {default as Boundary} from '../src/shared/ErrorBoundary';export {default as Viewer} from '../src/shared/PhotoViewer';export {default as Gate} from '../src/shared/SessionGate';export {useSiteState} from '../src/shared/useSiteState';export {act,createElement,useState} from 'react';export {createRoot} from 'react-dom/client';`);
+  await writeFile(join(folder,'entry.tsx'),`export {PropertyContent} from '../src/shared/PropertyPage';export {SavePropertyButton,default as SavedProperties} from '../src/shared/SavedProperties';export {ListingCard} from '../src/shared/propertyUI';export {default as Boundary} from '../src/shared/ErrorBoundary';export {default as Viewer} from '../src/shared/PhotoViewer';export {default as Gate} from '../src/shared/SessionGate';export {useSiteState} from '../src/shared/useSiteState';export {act,createElement,useState} from 'react';export {createRoot} from 'react-dom/client';`);
   await build({root,configFile:false,plugins:[react()],logLevel:'silent',build:{lib:{entry:join(folder,'entry.tsx'),formats:['es'],fileName:()=> 'test.mjs'},outDir:folder,emptyOutDir:false,rollupOptions:{external:['react','react/jsx-runtime','react-dom/client']}}});
   process.env.NODE_ENV='test';dom=new JSDOM('<div id="root"></div>',{url:'https://evazmelk.ir/account',pretendToBeVisual:true});
   for(const key of ['window','document','HTMLElement','Element','Event','CustomEvent','location','navigator','localStorage','sessionStorage'])put(key,dom.window[key]);put('IS_REACT_ACT_ENVIRONMENT',true);window.scrollTo=()=>{};
   Object.assign(window.HTMLDialogElement.prototype,{showModal(){this.open=true},close(){this.open=false}});
-  const {PropertyContent,ListingCard,Boundary,Viewer,Gate,useSiteState,act,createElement:h,useState,createRoot}=await import(pathToFileURL(join(folder,'test.mjs')));
+  const {PropertyContent,SavePropertyButton,SavedProperties,ListingCard,Boundary,Viewer,Gate,useSiteState,act,createElement:h,useState,createRoot}=await import(pathToFileURL(join(folder,'test.mjs')));
   const unmount=async()=>{if(instance){await act(async()=>instance.unmount());instance=null}};
   const mount=async node=>{await unmount();instance=createRoot(document.querySelector('#root'));await act(async()=>instance.render(node))};
   const click=async text=>{const button=[...document.querySelectorAll('button')].find(x=>x.textContent===text);assert.ok(button,text);await act(async()=>button.click())};
@@ -33,6 +33,18 @@ test('recovery, real links, account connectivity and mobile photo navigation',as
    assert.equal(document.querySelector('.property-sample-detail'),null);
    assert.equal(document.querySelector('.property-thumbnails'),null);
    assert.equal(document.querySelector('.photo-viewer'),null);
+  });
+  await t.test('buyer can save an ad without an account and remove it after reopening the list',async()=>{
+   await mount(h(SavePropertyButton,{code:'42',title:'زمین تجاری'}));
+   await click('☆ نشان کردن آگهی');
+   assert.equal(document.querySelector('button').getAttribute('aria-pressed'),'true');
+   assert.equal(document.querySelector('a').getAttribute('href'),'/search?saved=1');
+   await mount(h(SavedProperties));
+   assert.equal(document.querySelector('.saved-properties li a').getAttribute('href'),'/properties/42');
+   await click('برداشتن نشان');
+   assert.equal(document.querySelector('.saved-properties li'),null);
+   await mount(h(SavePropertyButton,{code:'42',title:'زمین تجاری'}));
+   assert.equal(document.querySelector('button').getAttribute('aria-pressed'),'false');
   });
   await t.test('error boundary renders recovery controls without exposing internal error text',async()=>{
    const before=console.error;console.error=()=>{};try{await mount(h(Boundary,null,h(()=>{throw Error('private-internal-test')})));assert.match(document.body.textContent,/تلاش مجدد/);assert.ok(!document.body.textContent.includes('private-internal-test'));assert.ok(document.querySelector('a[href="tel:09212745755"]'))}finally{console.error=before}

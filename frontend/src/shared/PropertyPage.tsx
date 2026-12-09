@@ -5,6 +5,7 @@ import './property-photo-preview.css';
 import {mediaUrl,thumbnailUrl} from './mediaOrigin';
 import PhotoViewer from './PhotoViewer';
 import VisitCounts from './VisitCounts';
+import {SavePropertyButton} from './SavedProperties';
 import PropertyInquiry from './PropertyInquiry';
 import {applyMetadata} from './seo';
 import {canonicalPath,pageMetadata,propertyMetadata,propertyFailureMetadata} from './seoMetadata.js';
@@ -65,6 +66,7 @@ export function PropertyContent({item,embedded=false}:{item:PropertyDetail;embed
    </button>}
   </div>
   <PropertyInquiry code={item.public_code}/>
+  <SavePropertyButton code={item.public_code} title={`${item.property_type} در ${item.neighborhood||item.region||'اوز'}`}/>
   {item.public_notes&&<section><h2>توضیحات ملک</h2><p className="property-description">{item.public_notes}</p></section>}
   {videos.length>0&&<section><h2>فیلم ملک</h2>{videos.map(x=><video key={x.url} src={mediaUrl(x.url)} controls playsInline preload="none" aria-label="فیلم ملک"/>)}</section>}
   <footer className="property-detail-footer">

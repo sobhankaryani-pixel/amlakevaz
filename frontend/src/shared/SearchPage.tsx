@@ -2,6 +2,7 @@ import {fetchWithTimeout as fetch} from './http';
 import {useEffect,useRef,useState,type SyntheticEvent} from 'react';
 import './compact-listings.css';
 import {API,ListingCard,contact,type Property} from './propertyUI';
+import SavedProperties from './SavedProperties';
 import {track} from './analytics';
 import {normalizeDigits} from './sellerFlow';
 const bounds = [
@@ -68,6 +69,7 @@ export default function SearchPage({onOpen}:{onOpen:(p:Property)=>void}){
  const openFilter=(event:SyntheticEvent<HTMLDetailsElement>)=>{const current=event.currentTarget;if(current.open)filterBar.current?.querySelectorAll('details[open]').forEach(el=>{if(el!==current)el.removeAttribute('open')})};
 
  return <section className="content-section listing-page compact-listings"><div className="page-heading"><span className="section-kicker">ملک مناسب شما در اوز</span><h1>جستجوی ملک</h1><p>نوع ملک، بودجه، متراژ و منطقهٔ دلخواه را انتخاب کنید.</p></div>
+ <SavedProperties/>
  <div className="search-controls compact-search-controls" ref={filterBar} aria-label="فیلتر آگهی‌ها">
  <label className="compact-filter compact-kind"><span>نوع ملک</span><select aria-label="نوع ملک" value={filters.kind} onChange={e=>update({kind:e.target.value})}>{[['all','همه'],['land','زمین'],['house','خانه و آپارتمان'],['garden','باغ شهری'],['mehr','مسکن مهر'],['national','مسکن ملی'],['shop','مغازه']].map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label>
  <details className="compact-filter compact-region" onToggle={openFilter}><summary><span>منطقه‌ها</span><b>{filters.regions.length?`${fmt(filters.regions.length)} منطقه`:'همهٔ مناطق'}</b></summary><div className="compact-filter-popover compact-region-options"><p>انتخاب چند منطقه مجاز است. بدون انتخاب، همهٔ مناطق بررسی می‌شوند.</p>{regions.map(r=><label key={r.slug}><input type="checkbox" checked={filters.regions.includes(r.slug)} onChange={e=>update({regions:e.target.checked?[...filters.regions,r.slug]:filters.regions.filter(x=>x!==r.slug)})}/>{r.name}</label>)}{!regions.length&&<p>در حال دریافت منطقه‌ها…</p>}<button type="button" className="compact-filter-done" onClick={e=>e.currentTarget.closest('details')?.removeAttribute('open')}>انجام شد</button></div></details>

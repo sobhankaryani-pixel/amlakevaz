@@ -1,0 +1,47 @@
+.save-property-action {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-block: 12px;
+}
+
+.save-property-action [aria-pressed="true"] {
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
+}
+
+.saved-properties {
+  margin-block: 12px;
+  padding: 8px 12px;
+  border: 1px solid currentColor;
+  border-radius: 12px;
+}
+
+.saved-properties summary {
+  display: list-item;
+  padding-block: 10px;
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.saved-properties ul {
+  padding: 0;
+  list-style: none;
+}
+
+.saved-properties li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  padding-block: 6px;
+}
+
+.saved-properties button {
+  min-height: 44px;
+  padding-inline: 8px;
+  font: inherit;
+  cursor: pointer;
+}
