@@ -15,6 +15,7 @@ export function useSiteState(){
  const [query,setQuery]=useState(''),[kind,setKind]=useState('all'),[region,setRegion]=useState('all'),[menu,setMenu]=useState(false),[dark,setDark]=useState(false);
  const selected=null;
  const setSelected=(item:Property|null)=>{if(item)navigate('property',item.public_code);else navigate('listings')};
+ const homeListings=page==='home';
  const [reload,setReload]=useState(0);const retryListings=()=>setReload(v=>v+1);
  const [sellerUser,setSellerUser]=useState<SellerUser|null>(null);
  const [sessionLoading,setSessionLoading]=useState(true),[sessionError,setSessionError]=useState(''),[sessionRetry,setSessionRetry]=useState(0);
@@ -29,7 +30,7 @@ export function useSiteState(){
  },[sessionRetry]);
  useLayoutEffect(()=>{applyMetadata(pageMetadata(window.location.pathname))},[page,propertyCode]);
  useEffect(()=>{document.documentElement.dataset.theme=dark?'dark':'light'},[dark]);
- useEffect(()=>{let live=true;setLoading(true);setError('');fetch(`${API}/api/public/property-cards`).then(async r=>{if(!r.ok)throw Error();return r.json()}).then(d=>{if(live)setItems(d.items||[])}).catch(e=>{if(live)setError(e instanceof Error&&e.message?e.message:'دریافت آگهی‌ها انجام نشد. کمی بعد دوباره امتحان کنید.')}).finally(()=>{if(live)setLoading(false)});return()=>{live=false}},[reload]);
+ useEffect(()=>{let live=true;setLoading(true);setError('');fetch(`${API}/api/public/property-cards${homeListings?'?featured=true':''}`).then(async r=>{if(!r.ok)throw Error();return r.json()}).then(d=>{if(live)setItems(d.items||[])}).catch(e=>{if(live)setError(e instanceof Error&&e.message?e.message:'دریافت آگهی‌ها انجام نشد. کمی بعد دوباره امتحان کنید.')}).finally(()=>{if(live)setLoading(false)});return()=>{live=false}},[reload,homeListings]);
  const regions=[...new Map(items.filter(p=>p.region_key).map(p=>[p.region_key,{slug:p.region_key!,name:p.region||p.region_key!}])).values()];
  const matching=items.filter(p=>(kind==='all'||kindOf(p)===kind)&&(region==='all'||p.region_key===region)&&(!query.trim()||`${p.region||''} ${p.neighborhood||''} ${p.property_type} ${p.public_code}`.toLocaleLowerCase('fa-IR').includes(query.trim().toLocaleLowerCase('fa-IR'))));
  const go=(next:Page)=>{

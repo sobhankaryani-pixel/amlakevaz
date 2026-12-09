@@ -1,3 +1,4 @@
+import {usesPropertyMap} from './mapPresentation';
 import PropertyIcon from './PropertyIcon';
 import PropertySample from './PropertySample';
 import './property-photo-preview.css';
@@ -44,7 +45,7 @@ export function PropertyContent({item,embedded=false}:{item:PropertyDetail;embed
   try{if(navigator.share)await navigator.share({title,url});else if(navigator.clipboard){await navigator.clipboard.writeText(url);setNotice('لینک آگهی کپی شد.')}else setNotice(url);track('share',{},item.public_code)}catch(e){if((e as Error).name!=='AbortError')setNotice(url)}finally{setSharing(false)}
  }
  const unitPrice=isLandListing(item)?landUnitPrice(Number(item.asking_price_toman),item.area_m2):'';
- const hasMap=!embedded&&item.latitude!=null&&item.longitude!=null;
+ const hasMap=!embedded&&usesPropertyMap(item)&&item.latitude!=null&&item.longitude!=null;
  return <article className={`property-full property-detail-card${embedded?' property-detail-embedded':''}`}>
   <header className="property-detail-heading">
    <h1>{item.property_type} در {item.neighborhood||item.region||'اوز'}</h1>

@@ -5,7 +5,7 @@ import {navigate} from './shared/navigation';
 import MapInteraction from './shared/MapInteraction';
 import './shared/property-map-colors.css';
 import type {Property} from './shared/propertyUI';
-import {isLand,isHouse,markerLabel,markerPalette,markerTone,validLocation} from './shared/mapPresentation';
+import {isLand,isHouse,markerLabel,markerPalette,markerTone,validLocation,usesPropertyMap} from './shared/mapPresentation';
 
 const KEY=import.meta.env.VITE_NESHAN_MAP_KEY as string|undefined;
 const MAP_FILTERS=[{label:'همه',kind:'all'},{label:'زمین',kind:'land'},{label:'خانه',kind:'house'}] as const;
@@ -38,8 +38,8 @@ export default function PropertyMap({focusCode='',onOpen,embedded=false}:{focusC
   const kind=filter==='زمین'?'land':filter==='خانه'?'house':'all';
   fetch(API+'/api/public/map-listings?'+new URLSearchParams({offset:String(offset),limit:'200',kind}),{signal:controller.signal}).then(async r=>{if(!r.ok)throw Error('دریافت نقاط نقشه انجام نشد.');return r.json()}).then(d=>{if(controller.signal.aborted)return;const next=(d.items||[]).filter(validLocation);setItems(previous=>offset?Array.from(new Map([...previous,...next].map(p=>[p.public_code,p])).values()):next);setTotal(d.total??next.length);setHasMore(Boolean(d.has_more))}).catch(e=>{if(e.name!=='AbortError')setDataError(e.message)}).finally(()=>{if(!controller.signal.aborted)setLoading(false)});return()=>controller.abort();
  },[offset,filter,retry]);
- useEffect(()=>{setFocused(null);if(!focusCode)return;const controller=new AbortController();fetch(API+'/api/public/property-detail?code='+encodeURIComponent(focusCode),{signal:controller.signal}).then(async r=>{if(!r.ok)return null;return (await r.json()).item}).then(item=>{if(!controller.signal.aborted&&item&&validLocation(item))setFocused(item)}).catch(()=>{});return()=>controller.abort()},[focusCode,retry]);
- const plotted=focused&&!items.some(p=>p.public_code===focused.public_code)?[...items,focused]:items;
+ useEffect(()=>{setFocused(null);if(!focusCode)return;const controller=new AbortController();fetch(API+'/api/public/property-detail?code='+encodeURIComponent(focusCode),{signal:controller.signal}).then(async r=>{if(!r.ok)return null;return (await r.json()).item}).then(item=>{if(!controller.signal.aborted&&item&&usesPropertyMap(item)&&validLocation(item))setFocused(item)}).catch(()=>{});return()=>controller.abort()},[focusCode,retry]);
+ const plotted=(focused&&!items.some(p=>p.public_code===focused.public_code)?[...items,focused]:items).filter(usesPropertyMap);
  useEffect(()=>{if(!KEY){setMapError('کلید نقشهٔ نشان برای سایت تنظیم نشده است.');return}let active=true;loadNeshan().then(L=>{if(!active||!host.current)return;mapRef.current=new L.Map(host.current,{key:KEY,maptype:'dreamy',center:[EVaz.lat,EVaz.lng],zoom:14});setReady(true)}).catch(e=>{if(active)setMapError(e.message)});return()=>{active=false;markers.current.forEach(m=>m.remove());markers.current=[];mapRef.current?.remove();mapRef.current=null}},[]);
  useEffect(()=>{if(!ready||!host.current)return;const observer=new ResizeObserver(()=>mapRef.current?.invalidateSize({pan:false}));observer.observe(host.current);return()=>observer.disconnect()},[ready]);
  const shown=plotted.filter(p=>filter==='همه'||(filter==='زمین'?isLand(p):isHouse(p)));

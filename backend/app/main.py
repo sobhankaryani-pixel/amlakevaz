@@ -70,7 +70,7 @@ app.add_middleware(CORSMiddleware, allow_origins=[x.strip() for x in settings.al
 public = APIRouter(prefix="/api/public", tags=["public"])
 admin = APIRouter(prefix="/api/admin", tags=["admin"])
 
-NATIONAL_STAGES = ('مرحله سقف اول','مرحله سقف دوم','اتمام اسکلت کامل','اسکلت + تأسیسات کامل','تأسیسات + نما','کامل‌شده')
+NATIONAL_STAGES = ('مرحله اولیه','دیوارچینی‌شده','مرحله سقف اول','مرحله سقف دوم','اتمام اسکلت کامل','اسکلت + تأسیسات کامل','تأسیسات + نما','کامل‌شده')
 
 class SellerSubmissionIn(BaseModel):
     request_id: str | None = Field(default=None, pattern=r'^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$')
@@ -513,16 +513,18 @@ def check_national(payload: DirectPropertyIn):
         raise HTTPException(422,'مرحلهٔ ساخت مسکن ملی معتبر نیست')
 
 @public.get('/property-cards')
-def public_property_cards(offset:int=Query(default=0,ge=0,le=2000000000),limit:int=Query(default=24,ge=1,le=100)):
+def public_property_cards(offset:int=Query(default=0,ge=0,le=2000000000),limit:int=Query(default=24,ge=1,le=100),featured:bool=False):
+    if featured:
+        return public_page('featured_at IS NOT NULL',(),offset,limit,order='featured_at DESC,public_code DESC')
     return public_page('true',(),offset,limit)
 
 @public.get('/map-listings')
 def map_listings(offset:int=Query(default=0,ge=0,le=2000000000),limit:int=Query(default=200,ge=1,le=200),kind:str=Query(default='all',pattern='^(all|land|house)$')):
-    where='latitude IS NOT NULL AND longitude IS NOT NULL'
+    where="latitude IS NOT NULL AND longitude IS NOT NULL AND property_code NOT IN ('shop','commercial','urban_garden') AND property_type !~ 'مغازه|باغ شهری'"
     params=()
     if kind=='land':
-        where+=" AND (property_code=ANY(%s) OR property_type ~ 'زمین|باغ')"
-        params=(['land','raw_land','commercial_land','residential_land','urban_garden'],)
+        where+=" AND (property_code=ANY(%s) OR property_type ~ 'زمین')"
+        params=(['land','raw_land','commercial_land','residential_land'],)
     elif kind=='house':
         where+=" AND (property_code=ANY(%s) OR property_type ~ 'خانه|ویلایی|آپارتمان|مسکن')"
         params=(['villa','villa_house','apartment','mehr_housing','national_housing','house'],)
@@ -807,7 +809,7 @@ def advance_property_sample(public_code: str, user=Depends(require_roles("owner"
                 FROM app.property_types t
                 WHERE p.property_type_id = t.id AND p.public_code = %s
                   AND t.code IN ('raw_land','land','residential_land','commercial_land',
-                                 'villa_house','villa','house','apartment','mehr_housing','urban_garden')
+                                 'villa_house','villa','house','apartment','mehr_housing','national_housing','urban_garden')
                   AND NULLIF(p.cover_photo_url, '') IS NULL
                   AND NOT EXISTS (
                      SELECT 1 FROM jsonb_array_elements(COALESCE(p.media, '[]'::jsonb)) photo
@@ -823,32 +825,90 @@ def advance_property_sample(public_code: str, user=Depends(require_roles("owner"
     return dict(row)
 
 
+class FeaturedPropertyIn(BaseModel):
+    enabled: bool
+
+
+@admin.put('/properties/{public_code}/featured')
+def set_featured_property(public_code:str,payload:FeaturedPropertyIn,user=Depends(require_roles("owner","admin","data_entry"))):
+    try:
+        with pool.connection() as conn:
+            row=conn.execute("""UPDATE app.properties SET featured_at=
+                  CASE WHEN %s THEN COALESCE(featured_at,clock_timestamp()) ELSE NULL END
+                WHERE public_code=%s AND (NOT %s OR status='آگهی فروش')
+                RETURNING featured_at""",(payload.enabled,public_code,payload.enabled)).fetchone()
+            if row is None:
+                raise HTTPException(409,'فقط آگهی فعال را می‌توان ویژه کرد.')
+            conn.commit()
+    except UndefinedColumn as exc:
+        raise HTTPException(503,'به‌روزرسانی پایگاه دادهٔ املاک ویژه هنوز انجام نشده است.') from exc
+    return dict(row)
+
+
 @admin.get("/properties/direct")
-def list_direct_properties(offset:int=Query(default=0,ge=0,le=2000000000),limit:int=Query(default=50,ge=1,le=100),code:str=Query(default='',max_length=80),user=Depends(require_roles("owner","admin","data_entry","analyst","editor","viewer"))):
-    code=code.translate(str.maketrans('۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩','01234567890123456789')).strip()
-    # Literal substring matching: %, _ and SQL text are never treated as patterns.
+def list_direct_properties(
+    offset:int=Query(default=0,ge=0,le=2000000000),
+    limit:int=Query(default=50,ge=1,le=100),
+    code:str=Query(default='',max_length=80),
+    q:str=Query(default='',max_length=160),
+    sort:Literal['newest','code','property','status','area','price','location','featured']='newest',
+    direction:Literal['asc','desc']='desc',
+    user=Depends(require_roles("owner","admin","data_entry","analyst","editor","viewer")),
+):
+    digits=str.maketrans('۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩','01234567890123456789')
+    code=code.translate(digits).strip()
+    words=_region_name_key(q.translate(digits)).split()
+    ordering={
+        'newest':'p.created_at',
+        'code':"CASE WHEN p.public_code ~ '^[0-9]+$' THEN p.public_code::numeric END",
+        'property':"t.name || ' ' || COALESCE(NULLIF(p.general_area,''),r.name,'')",
+        'status':"CASE p.status WHEN 'آگهی فروش' THEN 'فعال' WHEN 'غیرفعال' THEN 'متوقف‌شده' ELSE p.status::text END",
+        'area':'COALESCE(p.area_m2,p.building_area_m2,p.commercial_area_m2)',
+        'price':"CASE WHEN p.status='فروخته شده' THEN s.sale_price_toman ELSE l.asking_price_toman END",
+        'location':'(p.latitude IS NOT NULL AND p.longitude IS NOT NULL)',
+        'featured':"(to_jsonb(p)->>'featured_at')::timestamptz",
+    }[sort]
+    relations="""          FROM app.properties p JOIN app.property_types t ON t.id=p.property_type_id
+          LEFT JOIN app.regions r ON r.id=p.region_id
+          LEFT JOIN LATERAL (SELECT l.asking_price_toman FROM app.listings l
+            JOIN app.market_records m ON m.id=l.market_record_id WHERE m.property_id=p.id
+            ORDER BY l.published_at DESC NULLS LAST LIMIT 1) l ON true
+          LEFT JOIN app.property_sales s ON s.property_id=p.id
+"""
+    clauses=['strpos(lower(p.public_code),lower(%s))>0']
+    params=[code]
+    if words:
+        searchable="""lower(translate(concat_ws(' ',p.public_code,t.name,r.name,p.general_area,
+            p.private_address,p.public_notes,p.national_notes,p.status,p.usage_type,p.house_condition,
+            p.area_m2,p.building_area_m2,p.commercial_area_m2,p.bedrooms,p.land_length_m,p.land_width_m,
+            p.build_year,p.floor_count,p.street_width,p.street_frontage_m,p.registration_month,
+            p.national_phase,p.national_block,p.national_level,p.national_stage,p.mehr_section,p.mehr_level,
+            l.asking_price_toman,s.sale_price_toman,
+            to_jsonb(p)->>'land_frontage_type',
+            CASE WHEN p.latitude IS NOT NULL AND p.longitude IS NOT NULL THEN 'ثبت شده' ELSE 'بدون موقعیت' END,
+            CASE p.status WHEN 'آگهی فروش' THEN 'فعال' WHEN 'غیرفعال' THEN 'متوقف شده' ELSE 'فروخته شده' END),
+            'يك‌۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩','یک 01234567890123456789'))"""
+        clauses.append(f"NOT EXISTS (SELECT 1 FROM unnest(%s::text[]) word WHERE strpos({searchable}, word)=0)")
+        params.append(words)
+    where=' WHERE '+' AND '.join(clauses)
+    # Ordering fragments are fixed above; search words are literal bound values.
+    order=f' ORDER BY {ordering} {direction.upper()} NULLS LAST, p.public_code {direction.upper()}, p.id DESC'
     with pool.connection() as conn:
-        total=conn.execute('SELECT count(*) AS total FROM app.properties p WHERE strpos(lower(p.public_code),lower(%s))>0',(code,)).fetchone()['total']
+        total=conn.execute('SELECT count(*) AS total'+relations+where,params).fetchone()['total']
         rows=conn.execute("""SELECT p.public_code,p.property_type_id,p.region_id,p.status,p.registration_month,
           p.area_m2,p.building_area_m2,p.commercial_area_m2,p.usage_type,p.general_area AS neighborhood,
           p.private_address AS address,p.public_notes AS notes,p.street_width,p.street_frontage_m,
           p.mehr_block,p.floor AS mehr_floor,p.mehr_unit,p.national_phase,p.national_block,p.national_level,p.national_stage,
           p.national_notes,p.build_year,p.bedrooms,p.land_length_m,p.land_width_m,p.mehr_section,
           to_jsonb(p)->>'land_frontage_type' AS land_frontage_type,
+          to_jsonb(p)->>'featured_at' AS featured_at,
           p.mehr_level,p.house_condition,p.floor_count,p.cover_photo_url,p.media,p.updated_at,p.latitude,p.longitude,
           COALESCE((to_jsonb(p)->>'sample_photo_index')::integer, 0) AS sample_photo_index,
           """ + SAMPLE_LAND_FRONTS_SQL + """ AS sample_land_fronts,
           (SELECT max(a.created_at) FROM app.audit_logs a WHERE a.entity_type='property' AND a.entity_id=p.id AND a.action='availability_checked') AS availability_checked_at,
           t.name AS property_type,t.code AS property_type_code,r.name AS region,
           l.asking_price_toman,s.sale_date,s.sale_price_toman
-          FROM app.properties p JOIN app.property_types t ON t.id=p.property_type_id
-          LEFT JOIN app.regions r ON r.id=p.region_id
-          LEFT JOIN LATERAL (SELECT l.asking_price_toman FROM app.listings l
-            JOIN app.market_records m ON m.id=l.market_record_id WHERE m.property_id=p.id
-            ORDER BY l.published_at DESC NULLS LAST LIMIT 1) l ON true
-          LEFT JOIN app.property_sales s ON s.property_id=p.id
-          WHERE strpos(lower(p.public_code),lower(%s))>0
-          ORDER BY p.created_at DESC,p.id DESC LIMIT %s OFFSET %s""",(code,limit,offset)).fetchall()
+""" + relations + where + order + ' LIMIT %s OFFSET %s',(*params,limit,offset)).fetchall()
     return {"items":[dict(row) for row in rows],"total":total,"offset":offset,"limit":limit}
 
 

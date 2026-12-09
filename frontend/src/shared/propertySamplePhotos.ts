@@ -12,6 +12,7 @@ const photos = {
  threeFrontLand: ['land-three-fronts-1', 'land-three-fronts-2'],
  house: ['house', 'house-2', 'house-3', 'house-4'],
  mehr: ['mehr', 'mehr-2'],
+ national: ['national'],
  garden: ['garden', 'garden-2'],
 };
 
@@ -20,6 +21,7 @@ export function propertySamplePhoto(property: SampleProperty) {
  const label = property.property_type || '';
  let options: string[];
  if (code === 'urban_garden' || /باغ شهری/.test(label)) options = photos.garden;
+ else if (code === 'national_housing' || /مسکن ملی/.test(label)) options = photos.national;
  else if (code === 'mehr_housing' || /مهر/.test(label)) options = photos.mehr;
  else if (['raw_land', 'land', 'residential_land', 'commercial_land'].includes(code) || /زمین/.test(label)) {
   options = property.sample_land_fronts === 3 ? photos.threeFrontLand

@@ -228,6 +228,7 @@ PUBLIC_SELECT='''SELECT p.public_code,t.code AS property_code,t.name AS property
    WHEN p.public_notes ~ 'دو[[:space:]‌-]*بر' THEN 'دو بر'
    WHEN p.public_notes ~ 'تک[[:space:]‌-]*بر' THEN 'تک بر'
  END) AS land_frontage_type,
+ (to_jsonb(p)->>'featured_at')::timestamptz AS featured_at,
  p.street_frontage_m,p.floor,p.land_length_m,p.land_width_m,p.registration_month,p.updated_at,
  l.asking_price_toman,l.published_at,
  (SELECT max(a.created_at) FROM app.audit_logs a WHERE a.entity_type='property' AND a.entity_id=p.id AND a.action='availability_checked') AS availability_checked_at
