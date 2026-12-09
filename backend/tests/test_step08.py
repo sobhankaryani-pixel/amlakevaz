@@ -9,8 +9,9 @@ def list_db(db):
     original=db.execute
     def execute(sql,params=()):
         result=original(sql,params)
-        if 'SELECT count(*) AS total FROM app.properties' in sql:return Cursor([{'total':245}])
-        if 'ORDER BY p.created_at DESC,p.id DESC LIMIT' in sql:return Cursor([{'public_code':'145','commercial_area_m2':55}])
+        sql=' '.join(sql.split())
+        if sql.startswith('SELECT count(*) AS total FROM app.properties p '):return Cursor([{'total':245}])
+        if sql.startswith('SELECT p.public_code,') and 'LIMIT %s OFFSET %s' in sql:return Cursor([{'public_code':'145','commercial_area_m2':55}])
         return result
     db.execute=execute
 
@@ -21,8 +22,13 @@ def test_private_paginated_list_beyond_100_and_literal_code_filter(env):
     assert r.status_code==200 and r.json()['total']==245 and r.json()['offset']==100
     assert r.json()['items'][0]['public_code']=='145'
     assert any(params==('145',50,100) for sql,params in db.calls)
-    assert any('ORDER BY p.created_at DESC,p.id DESC' in sql for sql,_ in db.calls)
-    for query in ['offset=-1','limit=0','limit=101','code='+('x'*81),'offset=3000000000']:
+    assert any('ORDER BY p.created_at DESC NULLS LAST, p.public_code DESC, p.id DESC' in sql for sql,_ in db.calls)
+    r=c.get('/api/admin/properties/direct',params={'q':'بردسپی ۱۴۵','sort':'price','direction':'asc'})
+    assert r.status_code==200 and r.json()['items'][0]['public_code']=='145'
+    assert any('unnest(%s::text[])' in sql and 'p.public_notes' in sql
+               and 'END ASC NULLS LAST' in sql and params==('', ['بردسپی','145'],50,0)
+               for sql,params in db.calls)
+    for query in ['sort=invalid','direction=invalid','offset=-1','limit=0','limit=101','code='+('x'*81),'offset=3000000000']:
         assert c.get('/api/admin/properties/direct?'+query).status_code==422
     main.app.dependency_overrides[current_user]=lambda:{**USER,'role':'viewer'}
     assert c.get('/api/admin/properties/direct?offset=200').status_code==200
