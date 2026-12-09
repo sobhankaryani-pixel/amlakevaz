@@ -11,10 +11,10 @@ export function navigate(page:Page,code=''){
  const path=page==='property'?propertyPath(code):page==='map'&&code?'/map?property='+encodeURIComponent(code):paths[page];
  if(window.location.pathname+window.location.search!==path)window.history.pushState({evaz:true},'',path);
  window.dispatchEvent(new Event('evaz:navigate'));
- window.scrollTo({top:0,behavior:'smooth'});
+ window.scrollTo({top:0,behavior:'instant'});
 }
 
 export function navigateSearchRegions(regions:string[]){
  const query=new URLSearchParams();regions.forEach(r=>query.append('region',r));
- history.pushState({evaz:true},'','/search?'+query);window.dispatchEvent(new Event('evaz:navigate'));window.scrollTo({top:0});
+ history.pushState({evaz:true},'','/search?'+query);window.dispatchEvent(new Event('evaz:navigate'));window.scrollTo({top:0,behavior:'instant'});
 }

@@ -6,7 +6,7 @@ export function installActionFeedback(){
  const counts=new WeakMap<HTMLButtonElement,number>();
  const original=globalThis.fetch.bind(globalThis);
  const mark=(button:HTMLButtonElement)=>{current=button;button.dataset.actionBusy='true';setTimeout(()=>{if(current===button)current=null;if(!counts.get(button))delete button.dataset.actionBusy},180)};
- document.addEventListener('click',event=>{const button=(event.target as Element)?.closest?.('button');if(!(button instanceof HTMLButtonElement)||button.disabled)return;if(counts.get(button)){event.preventDefault();event.stopImmediatePropagation();return}mark(button)},true);
+ document.addEventListener('click',event=>{const button=(event.target as Element)?.closest?.('button');if(!(button instanceof HTMLButtonElement)||button.disabled||button.closest('.site-header'))return;if(counts.get(button)){event.preventDefault();event.stopImmediatePropagation();return}mark(button)},true);
  document.addEventListener('submit',event=>{const button=(event as SubmitEvent).submitter;if(button instanceof HTMLButtonElement)mark(button)},true);
  globalThis.fetch=async(input,init)=>{
   const button=current;

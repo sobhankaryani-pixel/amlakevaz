@@ -36,9 +36,17 @@ export function useSiteState(){
   setMenu(false);
   if(page==='home'&&(next==='map'||next==='index')){
    const id=next==='map'?'home-online-map':'home-market-index';
-   requestAnimationFrame(()=>document.getElementById(id)?.scrollIntoView({
-    block:'start',behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',
-   }));
+   requestAnimationFrame(()=>{
+    const section=document.getElementById(id);
+    if(!section)return;
+    const banner=section.querySelector(':scope > .section-banner')||section;
+    const site=section.closest('.site');
+    const header=site?.querySelector(':scope > .site-header');
+    // Desktop's overflow container keeps its sticky header out of the window scroll.
+    const inset=header&&site?.classList.contains('mobile-site')&&getComputedStyle(header).position==='sticky'
+     ?header.getBoundingClientRect().height:0;
+    window.scrollTo({top:Math.max(0,window.scrollY+banner.getBoundingClientRect().top-inset),behavior:'instant'});
+   });
    return;
   }
   navigate(next);
