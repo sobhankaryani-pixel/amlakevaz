@@ -388,18 +388,38 @@ def public_page(where,params,offset,limit,order='published_at DESC NULLS LAST,pu
     return {'items':[dict(row) for row in rows],'total':total,'offset':offset,'limit':limit,'has_more':offset+len(rows)<total}
 
 @launch.get('/api/public/search')
-def search_properties(kind:str='all',regions:str='',min_price:int=1000000000,max_price:int=100000000000,min_area:int=50,max_area:int=1000,sort:str='newest',offset:int=0):
-    if kind not in ('all','land','house','garden','mehr','national','shop') or sort not in ('newest','price_asc','price_desc') or not (1000000000<=min_price<=max_price<=100000000000) or not(50<=min_area<=max_area<=1000) or offset<0 or offset>2000000000:
+def search_properties(
+    kind: str = 'all', regions: str = '',
+    min_price: int | None = Query(None, ge=0, le=10**15),
+    max_price: int | None = Query(None, ge=0, le=10**15),
+    min_area: int | None = Query(None, ge=0, le=10**9),
+    max_area: int | None = Query(None, ge=0, le=10**9),
+    sort: str = 'newest', offset: int = 0,
+):
+    if (kind not in ('all','land','house','garden','mehr','national','shop')
+        or sort not in ('newest','price_asc','price_desc')
+        or (min_price is not None and max_price is not None and min_price > max_price)
+        or (min_area is not None and max_area is not None and min_area > max_area)
+        or not 0 <= offset <= 2000000000):
         raise HTTPException(422,'فیلترها معتبر نیستند')
     selected=list(dict.fromkeys(x for x in regions.split(',') if x))
     if len(selected)>40 or any(len(x)>30 for x in selected):raise HTTPException(422,'مناطق معتبر نیستند')
     codes={'land':['raw_land','commercial_land','land'],'house':['villa_house','villa','apartment'],'garden':['urban_garden'],'mehr':['mehr_housing'],'national':['national_housing'],'shop':['shop','commercial']}
-    clauses=['asking_price_toman BETWEEN %s AND %s',"CASE WHEN property_code IN ('raw_land','commercial_land','land','urban_garden') THEN area_m2 WHEN property_code IN ('shop','commercial') THEN commercial_area_m2 ELSE building_area_m2 END BETWEEN %s AND %s"]
-    params=[min_price,max_price,min_area,max_area]
+    area = ("CASE WHEN property_code IN ('raw_land','commercial_land','land','urban_garden') THEN area_m2 "
+            "WHEN property_code IN ('shop','commercial') THEN commercial_area_m2 ELSE building_area_m2 END")
+    clauses = []
+    params = []
+    for field, lower, upper in (('asking_price_toman', min_price, max_price), (area, min_area, max_area)):
+        if lower is not None:
+            clauses.append(field + ' >= %s')
+            params.append(lower)
+        if upper is not None:
+            clauses.append(field + ' <= %s')
+            params.append(upper)
     if kind!='all':clauses.append('property_code=ANY(%s)');params.append(codes[kind])
     if selected:clauses.append('region_key=ANY(%s)');params.append(selected)
     order={'newest':'COALESCE(updated_at,published_at) DESC NULLS LAST,public_code','price_asc':'asking_price_toman ASC,public_code','price_desc':'asking_price_toman DESC,public_code'}[sort]
-    return public_page(' AND '.join(clauses),tuple(params),offset,24,order)
+    return public_page(' AND '.join(clauses) or 'TRUE',tuple(params),offset,24,order)
 
 @launch.get('/api/public/property-detail')
 def public_property_query(code:str):

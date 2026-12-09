@@ -53,7 +53,7 @@ export function PropertyContent({item,embedded=false}:{item:PropertyDetail;embed
   </header>
   <div className="property-detail-grid">
    <div className="property-detail-media">{images.length?<div className="property-gallery"><button type="button" className="property-photo-open" aria-label="بزرگ‌نمایی عکس‌های ملک" onClick={()=>setViewer(true)}><PreviewPhoto key={images[Math.min(active,images.length-1)].url} url={images[Math.min(active,images.length-1)].url} alt={`تصویر ملک ${item.public_code}`} main/></button>{viewer&&<PhotoViewer images={images} active={Math.min(active,images.length-1)} onChange={setActive} onClose={()=>setViewer(false)} code={item.public_code}/>}{images.length>1&&<div className="property-thumbnails">{images.map((x,i)=><button type="button" key={x.url} className={i===active?'active':''} aria-label={`نمایش عکس ${i+1}`} aria-pressed={i===active} onClick={()=>setActive(i)}><PreviewPhoto url={x.url} alt={`عکس ${i+1}`}/></button>)}</div>}</div>:<PropertySample property={item} className="property-sample-detail"/>}</div>
-   <div className="property-detail-prices"><strong className="property-full-price"><PropertyIcon name="price"/><span>{fmt(item.asking_price_toman)} تومان</span></strong>{unitPrice&&<strong className="property-unit-price">{unitPrice}</strong>}</div>
+   <div className="property-detail-prices"><strong className="property-full-price"><PropertyIcon name="price"/><span>{fmt(item.asking_price_toman)} تومان</span></strong>{unitPrice&&<strong className="property-unit-price">{unitPrice}</strong>}<p className="property-availability">{item.availability_checked_at?`آخرین بررسی موجودی: ${persianDate(item.availability_checked_at)}`:'برای اطمینان از موجود بودن ملک، قبل از بازدید تماس بگیرید.'}</p></div>
    <dl className="property-facts">
     {fields.filter(([,value])=>value!=null&&value!=='').map(([label,value])=><div key={label}>
      <PropertyIcon name={factIcons[label as keyof typeof factIcons]??'layers'}/>
@@ -64,13 +64,12 @@ export function PropertyContent({item,embedded=false}:{item:PropertyDetail;embed
     <PropertyIcon name="pin"/>نمایش روی نقشه
    </button>}
   </div>
+  <PropertyInquiry code={item.public_code}/>
   {item.public_notes&&<section><h2>توضیحات ملک</h2><p className="property-description">{item.public_notes}</p></section>}
   {videos.length>0&&<section><h2>فیلم ملک</h2>{videos.map(x=><video key={x.url} src={mediaUrl(x.url)} controls playsInline preload="none" aria-label="فیلم ملک"/>)}</section>}
-  <PropertyInquiry code={item.public_code}/>
   <footer className="property-detail-footer">
    <div><PropertyIcon name="calendar"/><span>آخرین به‌روزرسانی<time dateTime={item.updated_at||undefined}>{item.updated_at?persianDate(item.updated_at):'ثبت نشده'}</time></span></div>
    <div><PropertyIcon name="calendar"/><span>تاریخ انتشار<time dateTime={item.published_at||undefined}>{persianDate(item.published_at)}</time></span></div>
-   <div><PropertyIcon name="check"/><span>آخرین بررسی موجودی<strong>{item.availability_checked_at?persianDate(item.availability_checked_at):'ثبت نشده؛ پیش از بازدید استعلام کنید.'}</strong></span></div>
    <div className="property-detail-meta"><VisitCounts code={item.public_code}/><small>کد ملک {item.public_code}</small></div>
   </footer>
   {notice&&<p role="status" className="share-notice">{notice}</p>}

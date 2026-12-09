@@ -3,20 +3,58 @@ import {useEffect,useRef,useState,type SyntheticEvent} from 'react';
 import './compact-listings.css';
 import {API,ListingCard,contact,type Property} from './propertyUI';
 import {track} from './analytics';
-const defaults={kind:'all',regions:[] as string[],minPrice:1,maxPrice:100,minArea:50,maxArea:1000,sort:'newest'};
+import {normalizeDigits} from './sellerFlow';
+const bounds = [
+ ['minPrice','min_price',1_000_000_000,1_000_000],
+ ['maxPrice','max_price',1_000_000_000,1_000_000],
+ ['minArea','min_area',1,1_000_000_000],
+ ['maxArea','max_area',1,1_000_000_000],
+] as const;
+const defaults={kind:'all',regions:[] as string[],minPrice:'',maxPrice:'',minArea:'',maxArea:'',sort:'newest'};
 function initial(){
- const p=new URLSearchParams(location.search);const n=(key:string,low:number,high:number,fallback:number)=>{const v=Number(p.get(key));return p.has(key)&&Number.isFinite(v)?Math.min(high,Math.max(low,v)):fallback};
- const minPrice=n('min_price',1,100,1),minArea=n('min_area',50,1000,50);
- return {...defaults,kind:p.get('kind')||'all',regions:p.getAll('region'),minPrice,maxPrice:Math.max(minPrice,n('max_price',1,100,100)),minArea,maxArea:Math.max(minArea,n('max_area',50,1000,1000)),sort:p.get('sort')||'newest'};
+ const p=new URLSearchParams(location.search);
+ const filters={...defaults,kind:p.get('kind')||'all',regions:p.getAll('region'),sort:p.get('sort')||'newest'};
+ for(const [field,key] of bounds) filters[field]=p.get(key)||'';
+ return filters;
 }
 const fmt=(n:number)=>n.toLocaleString('fa-IR');
+const numericFilter=(value:string)=>normalizeDigits(value).replace(/[٫,]/g,'.').trim();
+function filterLabel(value:string){
+ const number=Number(numericFilter(value));
+ return Number.isFinite(number)?fmt(number):value;
+}
+function rangeLabel(min:string,max:string,fallback:string){
+ if(min&&max)return filterLabel(min)+' تا '+filterLabel(max);
+ if(min)return 'از '+filterLabel(min);
+ if(max)return 'تا '+filterLabel(max);
+ return fallback;
+}
 export default function SearchPage({onOpen}:{onOpen:(p:Property)=>void}){
  const [filters,setFilters]=useState(initial),[regions,setRegions]=useState<{slug:string;name:string}[]>([]),[items,setItems]=useState<Property[]>([]),[total,setTotal]=useState(0),[loading,setLoading]=useState(true),[error,setError]=useState(''),[retry,setRetry]=useState(0),[offset,setOffset]=useState(0);
  useEffect(()=>{let live=true;fetch(API+'/api/public/submission-regions').then(r=>{if(!r.ok)throw Error();return r.json()}).then(d=>{if(live)setRegions(d.items||[])}).catch(()=>{if(live)setError('دریافت منطقه‌ها انجام نشد؛ دوباره تلاش کنید.')});return()=>{live=false}},[retry]);
  useEffect(()=>{const controller=new AbortController();const timer=setTimeout(()=>{
-  setLoading(true);setError('');const params=new URLSearchParams({kind:filters.kind,regions:filters.regions.join(','),min_price:String(Math.round(filters.minPrice*1e9)),max_price:String(Math.round(filters.maxPrice*1e9)),min_area:String(filters.minArea),max_area:String(filters.maxArea),sort:filters.sort,offset:String(offset)});
-  const url=new URL(location.href);url.search='';for(const [key,value] of Object.entries(filters)){if(key==='regions'){filters.regions.forEach(r=>url.searchParams.append('region',r))}else url.searchParams.set(({minPrice:'min_price',maxPrice:'max_price',minArea:'min_area',maxArea:'max_area'} as Record<string,string>)[key]||key,String(value))}history.replaceState(history.state,'',url.pathname+url.search);
-  fetch(API+'/api/public/search?'+params,{signal:controller.signal}).then(async r=>{const d=await r.json();if(!r.ok)throw Error(typeof d.detail==='string'?d.detail:'دریافت نتیجه‌ها انجام نشد');return d}).then(d=>{if(controller.signal.aborted)return;setItems(d.items||[]);setTotal(d.total||0);track(d.total?'search_filter':'search_empty',{kind:filters.kind,regions:filters.regions,min_price:Math.round(filters.minPrice*1e9),max_price:Math.round(filters.maxPrice*1e9),min_area:filters.minArea,max_area:filters.maxArea,sort:filters.sort,results:d.total||0})}).catch(e=>{if(e.name!=='AbortError')setError(e.message)}).finally(()=>{if(!controller.signal.aborted)setLoading(false)});
+  const params=new URLSearchParams({kind:filters.kind,regions:filters.regions.join(','),sort:filters.sort,offset:String(offset)});
+  const url=new URL(location.pathname,location.origin);
+  if(filters.kind!=='all')url.searchParams.set('kind',filters.kind);
+  if(filters.sort!=='newest')url.searchParams.set('sort',filters.sort);
+  filters.regions.forEach(region=>url.searchParams.append('region',region));
+  const applied:Record<string,number>={};
+  for(const [field,key,multiplier,limit] of bounds){
+   const value=numericFilter(filters[field]);
+   if(!value)continue;
+   const amount=Number(value);
+   if(!/^\d+(?:\.\d*)?$/.test(value)||!Number.isFinite(amount)||amount<0||amount>limit||(multiplier===1&&!Number.isInteger(amount))){
+    setError('بودجه و متراژ باید عدد معتبر باشند.');setLoading(false);return;
+   }
+   applied[key]=Math.round(amount*multiplier);
+   params.set(key,String(applied[key]));
+   url.searchParams.set(key,value);
+  }
+  if(applied.min_price>applied.max_price||applied.min_area>applied.max_area){
+   setError('حداقل نمی‌تواند بیشتر از حداکثر باشد.');setLoading(false);return;
+  }
+  setLoading(true);setError('');history.replaceState(history.state,'',url.pathname+url.search);
+  fetch(API+'/api/public/search?'+params,{signal:controller.signal}).then(async r=>{const d=await r.json();if(!r.ok)throw Error(typeof d.detail==='string'?d.detail:'دریافت نتیجه‌ها انجام نشد');return d}).then(d=>{if(controller.signal.aborted)return;setItems(d.items||[]);setTotal(d.total||0);track(d.total?'search_filter':'search_empty',{kind:filters.kind,regions:filters.regions,...applied,sort:filters.sort,results:d.total||0})}).catch(e=>{if(e.name!=='AbortError')setError(e.message)}).finally(()=>{if(!controller.signal.aborted)setLoading(false)});
  },350);return()=>{clearTimeout(timer);controller.abort()}},[filters,retry,offset]);
  useEffect(()=>{const sync=()=>{if(location.pathname==='/search'){setOffset(0);setFilters(initial())}};window.addEventListener('popstate',sync);window.addEventListener('evaz:navigate',sync);return()=>{window.removeEventListener('popstate',sync);window.removeEventListener('evaz:navigate',sync)}},[]);
  const update=(values:Partial<typeof defaults>)=>{setOffset(0);setFilters(v=>({...v,...values}))};
@@ -33,11 +71,24 @@ export default function SearchPage({onOpen}:{onOpen:(p:Property)=>void}){
  <div className="search-controls compact-search-controls" ref={filterBar} aria-label="فیلتر آگهی‌ها">
  <label className="compact-filter compact-kind"><span>نوع ملک</span><select aria-label="نوع ملک" value={filters.kind} onChange={e=>update({kind:e.target.value})}>{[['all','همه'],['land','زمین'],['house','خانه و آپارتمان'],['garden','باغ شهری'],['mehr','مسکن مهر'],['national','مسکن ملی'],['shop','مغازه']].map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label>
  <details className="compact-filter compact-region" onToggle={openFilter}><summary><span>منطقه‌ها</span><b>{filters.regions.length?`${fmt(filters.regions.length)} منطقه`:'همهٔ مناطق'}</b></summary><div className="compact-filter-popover compact-region-options"><p>انتخاب چند منطقه مجاز است. بدون انتخاب، همهٔ مناطق بررسی می‌شوند.</p>{regions.map(r=><label key={r.slug}><input type="checkbox" checked={filters.regions.includes(r.slug)} onChange={e=>update({regions:e.target.checked?[...filters.regions,r.slug]:filters.regions.filter(x=>x!==r.slug)})}/>{r.name}</label>)}{!regions.length&&<p>در حال دریافت منطقه‌ها…</p>}<button type="button" className="compact-filter-done" onClick={e=>e.currentTarget.closest('details')?.removeAttribute('open')}>انجام شد</button></div></details>
- <details className="compact-filter compact-budget" onToggle={openFilter}><summary><span>بودجه · میلیارد تومان</span><b>{fmt(filters.minPrice)} تا {fmt(filters.maxPrice)}</b></summary><div className="compact-filter-popover"><fieldset className="range-group"><legend>بودجهٔ کل ملک</legend><output>{fmt(filters.minPrice)} تا {fmt(filters.maxPrice)} میلیارد تومان</output><label>حداقل بودجه<input type="range" min="1" max="100" step="0.5" value={filters.minPrice} aria-valuetext={fmt(filters.minPrice)+' میلیارد تومان'} onChange={e=>update({minPrice:Math.min(Number(e.target.value),filters.maxPrice)})}/></label><label>حداکثر بودجه<input type="range" min="1" max="100" step="0.5" value={filters.maxPrice} aria-valuetext={fmt(filters.maxPrice)+' میلیارد تومان'} onChange={e=>update({maxPrice:Math.max(Number(e.target.value),filters.minPrice)})}/></label></fieldset><button type="button" className="compact-filter-done" onClick={e=>e.currentTarget.closest('details')?.removeAttribute('open')}>انجام شد</button></div></details>
- <details className="compact-filter compact-area" onToggle={openFilter}><summary><span>متراژ · مترمربع</span><b>{fmt(filters.minArea)} تا {fmt(filters.maxArea)}</b></summary><div className="compact-filter-popover"><fieldset className="range-group"><legend>بازهٔ متراژ</legend><output>{fmt(filters.minArea)} تا {fmt(filters.maxArea)} مترمربع</output><label>حداقل متراژ<input type="range" min="50" max="1000" step="10" value={filters.minArea} onChange={e=>update({minArea:Math.min(Number(e.target.value),filters.maxArea)})}/></label><label>حداکثر متراژ<input type="range" min="50" max="1000" step="10" value={filters.maxArea} onChange={e=>update({maxArea:Math.max(Number(e.target.value),filters.minArea)})}/></label><small>زمین و باغ: مساحت زمین؛ خانه: زیربنا؛ مغازه: متراژ تجاری. ملک با متراژ نامشخص در این جستجو نمایش داده نمی‌شود.</small></fieldset><button type="button" className="compact-filter-done" onClick={e=>e.currentTarget.closest('details')?.removeAttribute('open')}>انجام شد</button></div></details>
+ {([
+  ['budget','بودجه · میلیارد تومان','همهٔ بودجه‌ها','حداقل بودجه','حداکثر بودجه','minPrice','maxPrice'],
+  ['area','متراژ · مترمربع','همهٔ متراژها','حداقل متراژ','حداکثر متراژ','minArea','maxArea'],
+ ] as const).map(([name,label,fallback,minLabel,maxLabel,minKey,maxKey])=>
+  <details key={name} className={`compact-filter compact-${name}`} onToggle={openFilter}>
+   <summary><span>{label}</span><b>{rangeLabel(filters[minKey],filters[maxKey],fallback)}</b></summary>
+   <div className="compact-filter-popover">
+    <fieldset className="range-group"><legend>{label}</legend>
+     <label>{minLabel}<input type="text" inputMode={name==='budget'?'decimal':'numeric'} maxLength={14} placeholder="بدون محدودیت" value={filters[minKey]} onChange={e=>update({[minKey]:e.target.value})}/></label>
+     <label>{maxLabel}<input type="text" inputMode={name==='budget'?'decimal':'numeric'} maxLength={14} placeholder="بدون محدودیت" value={filters[maxKey]} onChange={e=>update({[maxKey]:e.target.value})}/></label>
+     {name==='budget'?<small>مثلاً برای ۵۰۰ میلیون تومان، ۰٫۵ وارد کنید.</small>:<small>زمین و باغ: مساحت زمین. خانه: زیربنا. مغازه: متراژ تجاری.</small>}
+    </fieldset>
+    <button type="button" className="compact-filter-done" onClick={e=>e.currentTarget.closest('details')?.removeAttribute('open')}>انجام شد</button>
+   </div>
+  </details>)}
  <label className="compact-filter compact-sort"><span>مرتب‌سازی</span><select aria-label="مرتب‌سازی" value={filters.sort} onChange={e=>update({sort:e.target.value})}><option value="newest">جدیدترین</option><option value="price_asc">ارزان‌ترین</option><option value="price_desc">گران‌ترین</option></select></label>
  <button type="button" className="compact-reset" onClick={()=>{setOffset(0);setFilters({...defaults,regions:[]});filterBar.current?.querySelectorAll('details[open]').forEach(el=>el.removeAttribute('open'))}}>پاک‌کردن فیلترها</button>
  </div>
- {loading?<p role="status" className="state-message">در حال دریافت ملک‌های متناسب با انتخاب شما…</p>:error?<div role="alert" className="state-message"><p>{error}</p><button onClick={()=>setRetry(x=>x+1)}>تلاش مجدد</button></div>:<><p className="result-count">{fmt(total)} ملک پیدا شد</p>{items.length?<><div className="listing-grid">{items.map(p=><ListingCard key={p.public_code} item={p} onOpen={onOpen}/>)}</div><div className="search-pagination"><button disabled={offset===0} onClick={()=>setOffset(v=>Math.max(0,v-24))}>صفحهٔ قبل</button><span>صفحهٔ {fmt(offset/24+1)}</span><button disabled={offset+24>=total} onClick={()=>setOffset(v=>v+24)}>صفحهٔ بعد</button></div></>:<div className="search-no-results"><h2>ملکی با این مشخصات پیدا نشد</h2><p>برای مشاوره و معرفی گزینه‌های مناسب با ما تماس بگیرید.</p><a href="tel:09212745755">تماس با املاک خودمونی</a><a href={contact} target="_blank" rel="noopener noreferrer">مشاوره در واتساپ</a></div>}</>}
+ {loading?<p role="status" className="state-message">در حال دریافت ملک‌های متناسب با انتخاب شما…</p>:error?<div role="alert" className="state-message"><p>{error}</p><button onClick={()=>setRetry(x=>x+1)}>تلاش مجدد</button></div>:<><p className="result-count">{fmt(total)} ملک پیدا شد</p>{items.length?<><div className="listing-grid">{items.map(p=><ListingCard key={p.public_code} item={p} onOpen={onOpen}/>)}</div><div className="search-pagination"><button disabled={offset===0} onClick={()=>setOffset(v=>Math.max(0,v-24))}>صفحهٔ قبل</button><span>صفحهٔ {fmt(offset/24+1)}</span><button disabled={offset+24>=total} onClick={()=>setOffset(v=>v+24)}>صفحهٔ بعد</button></div></>:<div className="search-no-results"><h2>ملکی با این مشخصات پیدا نشد</h2><p>فیلترها را پاک کنید تا همهٔ آگهی‌ها را ببینید.</p><button type="button" className="compact-reset" onClick={()=>update(defaults)}>نمایش همهٔ آگهی‌ها</button><a href="tel:09212745755">تماس با املاک خودمونی</a><a href={contact} target="_blank" rel="noopener noreferrer">مشاوره در واتساپ</a></div>}</>}
  </section>
 }

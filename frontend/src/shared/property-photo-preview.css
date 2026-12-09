@@ -182,7 +182,7 @@
 .site .property-detail-card .buyer-actions {
   position: static;
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;
   margin: 24px 0 16px;
   padding: 0;
@@ -200,12 +200,13 @@
   font-size: clamp(15px, 1.45vw, 22px);
 }
 
-.site .property-detail-card .buyer-actions button { background: linear-gradient(#ffce51, #f2ad0d); color: #102941; }
-.site .property-detail-card .buyer-actions a { background: #fff; color: #102941; }
+.site .property-detail-card .buyer-actions > * { background: #fff; color: #102941; }
+.site .property-detail-card .buyer-actions .buyer-direct-call { background: linear-gradient(#ffce51, #f2ad0d); border-color: #efb32d; }
+.property-availability { margin: 0; font-size: .875rem; line-height: 1.65; }
 
 .property-detail-footer {
   display: grid;
-  grid-template-columns: repeat(3, 1fr) auto;
+  grid-template-columns: repeat(2, 1fr) auto;
   gap: 14px;
   border-top: 1px solid var(--detail-line);
   padding-top: 14px;
@@ -238,5 +239,5 @@
   .site .property-detail-card .buyer-actions { grid-template-columns: 1fr; gap: 7px; margin: 16px 0; }
   .property-detail-footer { grid-template-columns: minmax(0, 1fr) auto; gap: 8px; font-size: 11px; }
   .property-detail-footer .property-symbol { width: 17px; height: 17px; }
-  .property-detail-footer .property-detail-meta { grid-column: 2; grid-row: 3 / span 2; align-self: end; }
+  .property-detail-footer .property-detail-meta { grid-column: 2; grid-row: 1 / span 2; align-self: end; }
 }

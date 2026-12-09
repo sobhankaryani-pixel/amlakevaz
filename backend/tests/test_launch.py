@@ -72,8 +72,20 @@ def test_search_parameterized_multiple_regions_and_boundaries(env):
  db,c=env;r=c.get('/api/public/search?kind=land&regions=R-1,R-2&min_price=1000000000&max_price=100000000000&min_area=50&max_area=1000&sort=price_asc')
  assert r.status_code==200 and r.json()['total']==1
  sql,params=next(x for x in db.calls if 'ORDER BY asking_price_toman ASC' in x[0]);assert ['R-1','R-2'] in params and 'asking_price_toman ASC' in sql
- for query in ['min_price=0','max_area=1001','kind=invalid','sort=DROP','min_area=800&max_area=60']:
+ for query in ['min_price=-1','max_area=1000000001','kind=invalid','sort=DROP','min_area=800&max_area=60']:
   assert c.get('/api/public/search?'+query).status_code==422
+
+def test_search_has_no_implicit_price_or_area_filter(env):
+ db,c=env
+ assert c.get('/api/public/search').status_code==200
+ sql,params=next(x for x in db.calls if 'ORDER BY COALESCE(updated_at,published_at)' in x[0])
+ assert sql.endswith('WHERE TRUE ORDER BY COALESCE(updated_at,published_at) DESC NULLS LAST,public_code LIMIT %s OFFSET %s')
+ assert params==(24,0)
+ db.calls.clear()
+ assert c.get('/api/public/search?max_price=500000000&min_area=1380').status_code==200
+ sql,params=next(x for x in db.calls if 'ORDER BY COALESCE(updated_at,published_at)' in x[0])
+ assert 'asking_price_toman <= %s' in sql and 'END >= %s' in sql
+ assert params==(500000000,1380,24,0)
 
 def test_contact_request_normalizes_phone_and_does_not_add_marketing(env):
  db,c=env;r=c.post('/api/public/contact-requests',json={'name':'علی احمدی','phone':'۰۹۲۱۲۷۴۵۷۵۵','description':'درخواست مشاوره'})
