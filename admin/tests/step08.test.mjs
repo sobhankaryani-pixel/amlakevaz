@@ -21,8 +21,8 @@ test('seller forms submit shop and garden without local drafts; admin reaches it
    if(url.endsWith('/reference'))data={property_types:[{id,code:'raw_land',name:'زمین'},{id:'shop-type',code:'shop',name:'مغازه'},{id:'garden-type',code:'urban_garden',name:'باغ شهری'}],regions:[{id,slug:'R-01',name:'مرکز شهر'}]};
    if(url.includes('/properties/direct?')){
     const params=new URL(url).searchParams,offset=Number(params.get('offset')),limit=Number(params.get('limit'));offsets.push(offset);
-    let code=(params.get('code')||'').replace(/[۰-۹]/g,x=>String(x.charCodeAt(0)-1776));
-    const all=Array.from({length:245},(_,i)=>({public_code:String(245-i).padStart(3,'0'),property_type:'زمین',property_type_code:'raw_land',region:'مرکز',status:'آگهی فروش',area_m2:100,asking_price_toman:5000000000})).filter(x=>x.public_code.includes(code));
+    const query=(params.get('q')||'').replace(/[۰-۹]/g,x=>String(x.charCodeAt(0)-1776));
+    const all=Array.from({length:245},(_,i)=>({public_code:String(245-i).padStart(3,'0'),property_type:'زمین',property_type_code:'raw_land',region:'مرکز',notes:i===100?'نزدیک بردسپی':'',status:'آگهی فروش',area_m2:100,asking_price_toman:5000000000})).filter(x=>[x.public_code,x.region,x.notes].some(value=>value.includes(query)));
     data={items:all.slice(offset,offset+limit),total:all.length,offset,limit};if(fail){fail=false;status=503;data={detail:'خطای آزمایشی'}}
    }
    if(url.endsWith('/admin/property-submissions')&&!options.method)data={items:requests.map(x=>({...x,seller_name:'آزمایشی',seller_phone:'09212745755',created_at:'2026-10-30T00:00:00Z'}))};
@@ -32,7 +32,7 @@ test('seller forms submit shop and garden without local drafts; admin reaches it
   const {App,Seller,act,createElement,createRoot}=await import(pathToFileURL(join(folder,'test.mjs')));cleanupRoot=()=>act(async()=>instance.unmount());const settle=()=>new Promise(r=>setTimeout(r,50));
   const mount=async component=>{instance=createRoot(document.querySelector('#root'));await act(async()=>{instance.render(component);await settle()})};
   const click=async(text,index=0)=>{const button=[...document.querySelectorAll('button')].filter(x=>x.textContent===text)[index];assert.ok(button,text);await act(async()=>{button.click();await settle()})};
-  const fill=async(label,value)=>{const element=[...document.querySelectorAll('label')].find(x=>x.textContent.startsWith(label))?.querySelector('input');assert.ok(element,label);await act(async()=>{Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype,'value').set.call(element,value);element.dispatchEvent(new window.Event('input',{bubbles:true}));await settle()})};
+  const fill=async(label,value)=>{const element=[...document.querySelectorAll('label')].find(x=>x.textContent.startsWith(label))?.control||[...document.querySelectorAll('label')].find(x=>x.textContent.startsWith(label))?.querySelector('input');assert.ok(element,label);await act(async()=>{Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype,'value').set.call(element,value);element.dispatchEvent(new window.Event('input',{bubbles:true}));await settle()})};
   const region=async()=>{const el=[...document.querySelectorAll('label')].find(x=>x.textContent.startsWith('منطقه'))?.querySelector('select');await act(async()=>{Object.getOwnPropertyDescriptor(window.HTMLSelectElement.prototype,'value').set.call(el,'R-01');el.dispatchEvent(new window.Event('change',{bubbles:true}));await settle()})};
   const seller=createElement(Seller,{user:{id,name:'آزمایشی',phone:'09212745755'},onLogin:()=>{}});await mount(seller);
   await click('مغازه');await fill('متراژ مغازه','55');await fill('بر مغازه','5');await fill('قیمت کل','5000000000');await region();
@@ -43,7 +43,15 @@ test('seller forms submit shop and garden without local drafts; admin reaches it
   await act(async()=>{document.querySelector('form').dispatchEvent(new window.Event('submit',{bubbles:true,cancelable:true}));await settle()});assert.equal(sent[1].kind,'garden');assert.equal(sent[1].area_m2,300);assert.equal(sent[1].commercial_area_m2,null);
   await act(async()=>instance.unmount());instance=null;localStorage.setItem('evazmelk_admin_token','test-only');await mount(createElement(App));
   await click('املاک ثبت‌شده');assert.ok(document.body.textContent.includes('245'));assert.equal(document.querySelectorAll('tbody tr').length,10);await click('صفحهٔ بعد');assert.equal(offsets.at(-1),10);await click('صفحهٔ آخر');assert.equal(offsets.at(-1),240);assert.equal(document.querySelectorAll('tbody tr').length,5);assert.ok(document.body.textContent.includes('001'));
-  await fill('پیدا کردن کد ملک','۱۴۵');await click('جستجوی کد');assert.equal(document.querySelectorAll('tbody tr').length,1);assert.ok(document.querySelector('tbody').textContent.includes('145'));
+  await fill('جست‌وجوی املاک','بردسپی');
+  await act(async()=>{await new Promise(r=>setTimeout(r,300))});
+  assert.equal(document.querySelectorAll('tbody tr').length,1);
+  assert.ok(document.querySelector('tbody').textContent.includes('145'));
+  assert.equal(offsets.at(-1),0);
+  await fill('جست‌وجوی املاک','۱۴۵');
+  await act(async()=>{[...document.querySelectorAll('button')].find(button=>button.getAttribute('aria-label')==='جست‌وجو').click();await settle()});
+  assert.equal(document.querySelectorAll('tbody tr').length,1);
+  assert.ok(document.querySelector('tbody').textContent.includes('145'));
   fail=true;await click('نمایش همه و تازه‌سازی');assert.ok(document.body.textContent.includes('خطای آزمایشی'));await click('تلاش مجدد دریافت املاک');assert.equal(document.querySelectorAll('tbody tr').length,10);
   const thumb=document.querySelector('.property-sample-admin img').getAttribute('src');
   await click('تغییر عکس نمونه');assert.notEqual(document.querySelector('.property-sample-admin img').getAttribute('src'),thumb);
