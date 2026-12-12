@@ -210,6 +210,7 @@ def test_media_storage(request:Request,user=manager):
 SAMPLE_LAND_FRONTS_SQL = """CASE
  WHEN to_jsonb(p)->>'land_frontage_type' = 'تک بر' THEN 1
  WHEN to_jsonb(p)->>'land_frontage_type' IN ('دو بر','دو کله') THEN 2
+ WHEN to_jsonb(p)->>'land_frontage_type' = 'سه بر' THEN 3
  WHEN p.public_notes ~ 'سه[[:space:]‌-]*بر' THEN 3
  WHEN p.public_notes ~ 'دو[[:space:]‌-]*(بر|کله)' THEN 2
  ELSE 1 END"""

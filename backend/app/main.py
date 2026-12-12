@@ -85,7 +85,7 @@ class SellerSubmissionIn(BaseModel):
     building_area_m2: float | None = Field(default=None, gt=0)
     land_length_m: float | None = Field(default=None, gt=0)
     land_width_m: float | None = Field(default=None, gt=0)
-    land_frontage_type: Literal['تک بر', 'دو بر', 'دو کله'] | None = None
+    land_frontage_type: Literal['تک بر', 'دو بر', 'دو کله', 'سه بر'] | None = None
     commercial_area_m2: float | None = Field(default=None, gt=0)
     street_frontage_m: float | None = Field(default=None, gt=0)
     usage_type: str | None = None
@@ -490,7 +490,7 @@ class DirectPropertyIn(BaseModel):
     longitude: float | None = Field(default=None, ge=-180, le=180)
     land_length_m: float | None = Field(default=None, gt=0)
     land_width_m: float | None = Field(default=None, gt=0)
-    land_frontage_type: Literal['تک بر', 'دو بر', 'دو کله'] | None = None
+    land_frontage_type: Literal['تک بر', 'دو بر', 'دو کله', 'سه بر'] | None = None
     mehr_section: str | None = None
     mehr_level: str | None = None
     house_condition: str | None = None
