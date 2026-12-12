@@ -1,0 +1,54 @@
+.whatsapp-listings {
+  border: 1px solid #b8c9d5;
+  border-radius: 12px;
+  padding: 12px 16px;
+  margin-block: 12px 16px;
+}
+
+.whatsapp-listings summary {
+  color: #163653;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.whatsapp-listings form,
+.whatsapp-listings-output {
+  display: grid;
+  gap: 8px;
+  margin-block-start: 12px;
+}
+
+.whatsapp-listings textarea {
+  box-sizing: border-box;
+  width: 100%;
+  resize: vertical;
+}
+
+.whatsapp-listings button {
+  justify-self: start;
+  min-height: 44px;
+}
+
+.whatsapp-listings p {
+  margin: 0;
+}
+
+.whatsapp-listings .whatsapp-listings-notice {
+  margin-block-start: 12px;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.whatsapp-listings form[hidden] {
+  display: none;
+}
+
+.whatsapp-listings-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.whatsapp-listings input[type="number"] {
+  width: min(100%, 10rem);
+}

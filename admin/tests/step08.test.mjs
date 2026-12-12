@@ -13,6 +13,22 @@ test('seller forms submit shop and garden without local drafts; admin reaches it
   const requests=[{id:'shop-request',kind:'shop',details:{commercial_area_m2:55,street_frontage_m:5,asking_price_toman:5000000000,region_key:'R-01',extra_details:'توضیح مغازه',media:[]}},{id:'garden-request',kind:'garden',details:{area_m2:300,land_length_m:20,land_width_m:15,asking_price_toman:5000000000,region_key:'R-01',extra_details:'توضیح باغ',media:[]}}];
   put('fetch',async(url,options={})=>{
    let data={},status=200;
+   if(url.includes('/api/public/property-cards?')){
+    const params=new URL(url).searchParams;
+    assert.equal(params.get('featured'),'true');
+    assert.equal(params.get('limit'),'10');
+    assert.equal(params.get('offset'),'0');
+    data={has_more:false,items:[
+     {public_code:'08',property_type:'زمین',property_code:'raw_land',area_m2:220,neighborhood:'شهرک فردوس'},
+     {public_code:'42',property_type:'خانه',property_code:'villa_house',building_area_m2:230,region:'مرکز شهر'},
+    ]};
+   }
+   if(url.includes('/api/public/property-detail?')){
+    const code=new URL(url).searchParams.get('code');
+    if(code==='08')data={item:{public_code:'08',property_type:'زمین',property_code:'raw_land',area_m2:220,neighborhood:'شهرک فردوس'}};
+    else if(code==='42')data={item:{public_code:'42',property_type:'خانه',property_code:'villa_house',building_area_m2:230,region:'مرکز شهر'}};
+    else status=404;
+   }
    if(url.endsWith('/submission-regions'))data={items:[{slug:'R-01',name:'مرکز شهر'}]};
    if(url.endsWith('/property-submissions')&&options.method==='POST'){sent.push(JSON.parse(options.body));data={id,tracking_code:123456,message:'درخواست ثبت شد'}};
    if(url.endsWith('/admin/me'))data={sub:id,role:'owner'};
@@ -43,6 +59,28 @@ test('seller forms submit shop and garden without local drafts; admin reaches it
   await act(async()=>{document.querySelector('form').dispatchEvent(new window.Event('submit',{bubbles:true,cancelable:true}));await settle()});assert.equal(sent[1].kind,'garden');assert.equal(sent[1].area_m2,300);assert.equal(sent[1].commercial_area_m2,null);
   await act(async()=>instance.unmount());instance=null;localStorage.setItem('evazmelk_admin_token','test-only');await mount(createElement(App));
   await click('املاک ثبت‌شده');assert.ok(document.body.textContent.includes('245'));assert.equal(document.querySelectorAll('tbody tr').length,10);await click('صفحهٔ بعد');assert.equal(offsets.at(-1),10);await click('صفحهٔ آخر');assert.equal(offsets.at(-1),240);assert.equal(document.querySelectorAll('tbody tr').length,5);assert.ok(document.body.textContent.includes('001'));
+  const generator=document.querySelector('.whatsapp-listings');
+  generator.open=true;
+  const codes=generator.querySelector('#whatsapp-listing-codes');
+  await act(async()=>{
+   Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype,'value').set.call(codes,'۴۲، ٨\n08 999');
+   codes.dispatchEvent(new window.Event('input',{bubbles:true}));
+  });
+  await click('ساخت متن');
+  const message=generator.querySelector('#whatsapp-listing-text').value;
+  assert.equal(message.split('\n\n').slice(1).join('\n\n'),
+   '1- فروش خانه ۲۳۰ متری مرکز شهر\nhttps://evazmelk.ir/properties/42\n\n2- فروش زمین ۲۲۰ متری شهرک فردوس\nhttps://evazmelk.ir/properties/08');
+  assert.match(generator.querySelector('[role="status"]').textContent,/999/);
+  let copied;
+  Object.defineProperty(window.navigator,'clipboard',{configurable:true,value:{writeText:async value=>{copied=value}}});
+  await click('کپی متن');
+  assert.equal(copied,message);
+  await click('آگهی‌های ویژه');
+  assert.equal(generator.querySelector('#whatsapp-featured').hidden,false);
+  await click('ساخت متن آگهی‌های ویژه');
+  const featuredMessage=generator.querySelector('#whatsapp-listing-text').value;
+  assert.ok(featuredMessage.indexOf('/properties/08')<featuredMessage.indexOf('/properties/42'));
+  assert.match(generator.querySelector('[role="status"]').textContent,/فقط ۲ آگهی ویژه/);
   await fill('جست‌وجوی املاک','بردسپی');
   await act(async()=>{await new Promise(r=>setTimeout(r,300))});
   assert.equal(document.querySelectorAll('tbody tr').length,1);
