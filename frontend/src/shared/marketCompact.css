@@ -1,9 +1,8 @@
 /* Compact shared price cards; chart data remains semantic and expandable. */
 .site .market-refined .market-shared-controls{display:flex;align-items:center;gap:12px;margin:12px 0;background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:10px;flex-wrap:wrap}
 .site .market-refined .market-region{display:flex;align-items:center;gap:8px;flex:1;min-width:190px;font-size:12px;color:var(--muted)}
-.site .market-refined .market-region>span{white-space:nowrap}
+.site .market-refined .market-region>span:first-child{white-space:nowrap}
 .site .market-refined select{font-family:inherit;color:var(--ink);background:var(--paper);max-width:100%;min-width:0;cursor:pointer}
-.site .market-refined .market-region select{width:100%;min-height:42px;border:1px solid var(--line);border-radius:9px;padding:6px 8px;font-size:14px}
 .site .market-refined .market-ranges{display:flex;gap:3px;background:var(--soft);padding:3px;border-radius:10px;flex:1;min-width:245px}
 .site .market-refined .market-ranges button{flex:1;min-height:40px;padding:6px 8px;background:transparent;color:var(--ink);border:0;border-radius:8px;white-space:nowrap;font-family:inherit;font-size:12px;cursor:pointer}
 .site .market-refined .market-ranges button[aria-pressed=true]{background:#1767ec;color:#fff;box-shadow:0 2px 6px #1767ec25}
@@ -15,6 +14,38 @@
 .market-chart-picker>span{display:inline-flex;align-items:center;gap:6px;min-width:0;line-height:1.55}
 .market-chart-picker svg{flex:none}
 .site .market-refined .market-chart-picker select{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer;font-size:16px}
+.site .market-refined .market-region-picker {
+  min-width: 0;
+  padding-inline: 12px;
+  border-color: #9ab2c8;
+  font-size: 15px;
+}
+.market-region-picker b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.market-region-arrow {
+  display: grid;
+  place-items: center;
+  flex: 0 0 24px;
+  height: 24px;
+  border-radius: 6px;
+  background: #eaf3fb;
+  color: #173650;
+}
+.market-region-arrow::after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: translateY(-2px) rotate(45deg);
+}
+.site .market-refined .market-region-picker:hover {
+  border-color: #286bb1;
+  background: #f5faff;
+}
 .market-chart-picker:focus-within{outline:2px solid #286bb1;outline-offset:2px}
 @media(max-width:900px){.site .market-refined .market-chart-picker{font-size:13px}}
 .site .market-refined .market-card-heading>small{display:block;font-size:11px;color:var(--muted);margin-top:3px}
@@ -39,7 +70,6 @@
  .site.mobile-site .market-refined .market-ranges{min-width:0;flex-basis:100%}
  .site.mobile-site .market-refined .market-shared-controls{gap:6px;padding:8px;margin:8px 0 10px}
  .site.mobile-site .market-refined .market-region{min-width:0;flex-basis:100%}
- .site.mobile-site .market-refined .market-region select{font-size:16px;min-height:36px;border:0}
  .site.mobile-site .market-refined .market-card-body{margin-top:5px;gap:5px 10px;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr)}
  .site.mobile-site .market-refined .market-graph{height:45px;margin:0}
  .site.mobile-site .market-refined .market-value{font-size:clamp(16px,4.8vw,22px)}
