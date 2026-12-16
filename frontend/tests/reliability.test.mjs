@@ -31,6 +31,12 @@ test('recovery, real links, account connectivity and mobile photo navigation',as
     assert.doesNotMatch(document.querySelector('.listing-body').textContent,/زیربنا|۱۳۰/);
    }
   });
+  await t.test('featured Mehr housing uses its floor instead of building area',async()=>{
+   const item={public_code:'08',property_type:'مسکن مهر',property_code:'mehr_housing',mehr_level:'پایین',building_area_m2:90,asking_price_toman:6500000000};
+   await mount(h(ListingCard,{item,featured:true,onOpen:()=>{}}));
+   const facts=document.querySelector('.featured-listing-facts').textContent;
+   assert.equal(facts,'طبقهٔ پایین');
+  });
   await t.test('public detail previews the selected sample or real photo without a change control',async()=>{
    put('fetch',async()=>new Response('{}'));
    const land={public_code:'40',property_type:'زمین',property_code:'raw_land',sample_land_fronts:2,asking_price_toman:1820000000};

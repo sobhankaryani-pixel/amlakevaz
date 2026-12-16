@@ -48,14 +48,17 @@ function nationalPhaseLabel(item:Property){
 function FeaturedListingBody({item}:{item:Property}){
  const kind=kindOf(item);
  const isNational=kind==='national';
- const isHome=['villa','apartment','mehr'].includes(kind);
+ const isMehr=kind==='mehr';
+ const isHome=['villa','apartment'].includes(kind);
+ const progress=isNational?item.national_stage?.trim()||'مرحلهٔ پیشرفت ثبت نشده'
+  :item.mehr_level?.trim()?`طبقهٔ ${item.mehr_level.trim()}`:'طبقه ثبت نشده';
  const area=(kind==='land'||kind==='garden')?item.area_m2:item.commercial_area_m2||item.area_m2;
  const homeAreas=[['زمین',item.area_m2],['زیربنا',item.building_area_m2]] as const;
  const location=isNational?nationalPhaseLabel(item):[item.region,item.neighborhood!==item.region?item.neighborhood:null].filter(Boolean).join('، ')||'اوز';
  return <div className="listing-body featured-listing-body">
   <h3>{listingType(item)}</h3>
   <div className="featured-listing-location"><span><FeaturedIcon name="pin"/><span className="featured-location-name" title={location}>{location}</span></span><small>کد {item.public_code}</small></div>
-  {isNational?<div className="featured-listing-facts"><span>{item.national_stage?.trim()||'مرحلهٔ پیشرفت ثبت نشده'}</span></div>:isHome&&(item.area_m2||item.building_area_m2)?<div className="featured-listing-facts featured-listing-home-areas">
+  {(isNational||isMehr)?<div className="featured-listing-facts"><span>{progress}</span></div>:isHome&&(item.area_m2||item.building_area_m2)?<div className="featured-listing-facts featured-listing-home-areas">
    {homeAreas.map(([label,value])=>value?<span key={label} aria-label={`${label} ${Number(value).toLocaleString('fa-IR')} متر مربع`}>
     <small>{label}</small> {Number(value).toLocaleString('fa-IR')} متر
    </span>:null)}

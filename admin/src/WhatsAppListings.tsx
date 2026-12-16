@@ -14,6 +14,7 @@ type PublicProperty = {
  building_area_m2?:number|null;
  commercial_area_m2?:number|null;
  national_phase?:string|null;
+ mehr_level?:string|null;
 };
 
 const site = 'https://evazmelk.ir';
@@ -36,7 +37,9 @@ function listingLine(item:PublicProperty) {
  const phase=Number(item.national_phase);
  const detail=item.property_code==='national_housing'
   ? (phase>=1&&phase<=5&&Number.isInteger(phase)?'فاز '+numberFormat.format(phase):'')
-  : (Number(area)>0?numberFormat.format(Number(area))+' متری':'');
+  : item.property_code==='mehr_housing'
+   ? (item.mehr_level?.trim()?`طبقهٔ ${item.mehr_level.trim()}`:'')
+   : (Number(area)>0?numberFormat.format(Number(area))+' متری':'');
  return [title,detail,title.endsWith(location)?'':location].filter(Boolean).join(' ');
 }
 

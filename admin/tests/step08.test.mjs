@@ -19,14 +19,14 @@ test('seller forms submit shop and garden without local drafts; admin reaches it
     assert.equal(params.get('limit'),'10');
     assert.equal(params.get('offset'),'0');
     data={has_more:false,items:[
-     {public_code:'08',property_type:'زمین',property_code:'raw_land',area_m2:220,neighborhood:'شهرک فردوس'},
-     {public_code:'42',property_type:'خانه',property_code:'villa_house',building_area_m2:230,region:'مرکز شهر'},
+     {public_code:'08',property_type:'مسکن مهر',property_code:'mehr_housing',building_area_m2:90,mehr_level:'بالا',region:'اوز'},
+     {public_code:'42',property_type:'مسکن ملی',property_code:'national_housing',building_area_m2:115,national_phase:'4',region:'اوز'},
     ]};
    }
    if(url.includes('/api/public/property-detail?')){
     const code=new URL(url).searchParams.get('code');
     if(code==='08')data={item:{public_code:'08',property_type:'زمین',property_code:'raw_land',area_m2:220,neighborhood:'شهرک فردوس'}};
-    else if(code==='42')data={item:{public_code:'42',property_type:'خانه',property_code:'villa_house',building_area_m2:230,region:'مرکز شهر'}};
+    else if(code==='42')data={item:{public_code:'42',property_type:'مسکن ملی',property_code:'national_housing',building_area_m2:115,national_phase:'4',region:'اوز'}};
     else status=404;
    }
    if(url.endsWith('/submission-regions'))data={items:[{slug:'R-01',name:'مرکز شهر'}]};
@@ -69,7 +69,7 @@ test('seller forms submit shop and garden without local drafts; admin reaches it
   await click('ساخت متن');
   const message=generator.querySelector('#whatsapp-listing-text').value;
   assert.equal(message.split('\n\n').slice(1).join('\n\n'),
-   '1- فروش خانه ۲۳۰ متری مرکز شهر\nhttps://evazmelk.ir/properties/42\n\n2- فروش زمین ۲۲۰ متری شهرک فردوس\nhttps://evazmelk.ir/properties/08');
+   '1- فروش مسکن ملی فاز ۴ اوز\nhttps://evazmelk.ir/properties/42\n\n2- فروش زمین ۲۲۰ متری شهرک فردوس\nhttps://evazmelk.ir/properties/08');
   assert.match(generator.querySelector('[role="status"]').textContent,/999/);
   let copied;
   Object.defineProperty(window.navigator,'clipboard',{configurable:true,value:{writeText:async value=>{copied=value}}});
@@ -80,6 +80,10 @@ test('seller forms submit shop and garden without local drafts; admin reaches it
   await click('ساخت متن آگهی‌های ویژه');
   const featuredMessage=generator.querySelector('#whatsapp-listing-text').value;
   assert.ok(featuredMessage.indexOf('/properties/08')<featuredMessage.indexOf('/properties/42'));
+  assert.match(featuredMessage,/فروش مسکن مهر طبقهٔ بالا اوز/);
+  assert.doesNotMatch(featuredMessage,/۹۰ متری/);
+  assert.match(featuredMessage,/فروش مسکن ملی فاز ۴ اوز/);
+  assert.doesNotMatch(featuredMessage,/۱۱۵/);
   assert.match(generator.querySelector('[role="status"]').textContent,/فقط ۲ آگهی ویژه/);
   await fill('جست‌وجوی املاک','بردسپی');
   await act(async()=>{await new Promise(r=>setTimeout(r,300))});
