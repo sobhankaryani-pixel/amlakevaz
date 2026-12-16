@@ -1,6 +1,5 @@
 from typing import Literal
 import asyncio
-from hashlib import sha256
 from unicodedata import normalize
 from . import owner_notifications
 from .manager_notifications import router as manager_notifications_router
@@ -346,6 +345,9 @@ def logout_admin(user=Depends(require_roles('owner','admin','data_entry','analys
 @public.get("/indices")
 def public_indices(): return {"items": [], "message": "Published indices will appear here."}
 
+LAND_PRICE_REGION = """translate(name, 'يك ‌', 'یک') NOT IN ('برزگو','چدرو','چدور','متفرقه')"""
+
+
 @public.get("/price-series")
 def public_price_series(region: str = "all"):
     # One published index: the owner's monthly declared price only.
@@ -353,7 +355,7 @@ def public_price_series(region: str = "all"):
     if len(region) > 30:
         raise HTTPException(422, "فیلتر نامعتبر است")
     with pool.connection() as conn:
-        regions = conn.execute("SELECT name,slug FROM app.regions WHERE is_public=true AND slug LIKE 'R-%' ORDER BY slug").fetchall()
+        regions = conn.execute("SELECT name,slug FROM app.regions WHERE is_public=true AND slug LIKE 'R-%' AND "+LAND_PRICE_REGION+" ORDER BY slug").fetchall()
         if region != 'all' and region not in {r['slug'] for r in regions}:
             raise HTTPException(422, "منطقه معتبر نیست")
         rows = conn.execute("""SELECT period,segment,region_key,value_toman,updated_at FROM app.monthly_price_estimates
@@ -375,7 +377,7 @@ def public_regional_land_prices(segment: Literal["land_residential", "land_comme
                 WHERE region_key = r.slug AND segment = %s AND value_toman > 0
                 ORDER BY period DESC LIMIT 4
             ) price ON true
-            WHERE r.is_public = true AND left(r.slug, 2) = 'R-'
+            WHERE r.is_public = true AND left(r.slug, 2) = 'R-' AND """ + LAND_PRICE_REGION + """
             ORDER BY r.slug, price.period DESC
         """, (segment,)).fetchall()
     return {"items": [dict(row) for row in rows]}
@@ -406,7 +408,7 @@ def create_property(payload: PropertyIn, user=Depends(require_roles("owner","adm
 def admin_reference(user=Depends(require_roles("owner","admin","data_entry","analyst","editor","viewer"))):
     with pool.connection() as conn:
         types = conn.execute("SELECT id,code,name,category FROM app.property_types ORDER BY name").fetchall()
-        regions = conn.execute("SELECT id,name,slug FROM app.regions ORDER BY name").fetchall()
+        regions = conn.execute("SELECT id,name,slug, ("+LAND_PRICE_REGION+") AS land_price_eligible FROM app.regions ORDER BY name").fetchall()
     return {"property_types": [dict(r) for r in types], "regions": [dict(r) for r in regions]}
 
 class RegionIn(BaseModel):
@@ -424,9 +426,12 @@ def create_region(payload: RegionIn, user=Depends(require_roles("owner", "admin"
     key = _region_name_key(name)
     if not key or any(ord(char) < 32 for char in name):
         raise HTTPException(400, "نام معتبر منطقه را وارد کنید.")
-    slug = "R-" + sha256(key.encode()).hexdigest()[:20]
-    with pool.connection() as conn:
-        existing = conn.execute("SELECT name FROM app.regions").fetchall()
+    with pool.connection() as conn, conn.transaction():
+        conn.execute("LOCK TABLE app.regions IN SHARE ROW EXCLUSIVE MODE")
+        existing = conn.execute("SELECT name,slug FROM app.regions").fetchall()
+        next_number = max((int(row['slug'][2:]) for row in existing if row['slug'].startswith('R-')
+                           and row['slug'][2:].isascii() and row['slug'][2:].isdigit()), default=0)+1
+        slug = f'R-{next_number:02d}'
         if any(_region_name_key(region["name"]) == key for region in existing):
             raise HTTPException(409, "این منطقه قبلاً ثبت شده است.")
         row = conn.execute("""
@@ -435,7 +440,6 @@ def create_region(payload: RegionIn, user=Depends(require_roles("owner", "admin"
         """, (name, slug)).fetchone()
         if row is None:
             raise HTTPException(409, "این منطقه قبلاً ثبت شده است.")
-        conn.commit()
     return dict(row)
 
 
@@ -520,7 +524,7 @@ def public_property_cards(offset:int=Query(default=0,ge=0,le=2000000000),limit:i
 
 @public.get('/map-listings')
 def map_listings(offset:int=Query(default=0,ge=0,le=2000000000),limit:int=Query(default=200,ge=1,le=200),kind:str=Query(default='all',pattern='^(all|land|house)$')):
-    where="latitude IS NOT NULL AND longitude IS NOT NULL AND property_code NOT IN ('shop','commercial','urban_garden') AND property_type !~ 'مغازه|باغ شهری'"
+    where="latitude IS NOT NULL AND longitude IS NOT NULL AND property_code NOT IN ('shop','commercial','urban_garden','national_housing') AND property_type !~ 'مغازه|باغ شهری|مسکن ملی'"
     params=()
     if kind=='land':
         where+=" AND (property_code=ANY(%s) OR property_type ~ 'زمین')"
@@ -536,6 +540,8 @@ def create_direct_property(payload: DirectPropertyIn, user=Depends(require_roles
     check_national(payload)
     with pool.connection() as media_conn:
         media_kind=media_conn.execute("SELECT code FROM app.property_types WHERE id=%s",(payload.property_type_id,)).fetchone()
+    if media_kind and media_kind['code']=='national_housing':
+        payload.latitude=payload.longitude=None
     validate_media(payload.media,user,bool(media_kind and media_kind["code"] in ("villa_house","villa","apartment","mehr_housing","national_housing")))
     if (payload.latitude is None) != (payload.longitude is None):
         raise HTTPException(422, "عرض و طول جغرافیایی باید با هم وارد شوند")
@@ -616,6 +622,8 @@ def update_direct_property(public_code: str, payload: DirectPropertyIn,
     check_national(payload)
     with pool.connection() as media_conn:
         media_kind=media_conn.execute("SELECT code FROM app.property_types WHERE id=%s",(payload.property_type_id,)).fetchone()
+    if media_kind and media_kind['code']=='national_housing':
+        payload.latitude=payload.longitude=None
     validate_media(payload.media,user,bool(media_kind and media_kind["code"] in ("villa_house","villa","apartment","mehr_housing","national_housing")))
     if payload.public_code is not None and payload.public_code != public_code:
         raise HTTPException(422, 'کد ملک را نمی‌توان تغییر داد')
@@ -631,7 +639,7 @@ def update_direct_property(public_code: str, payload: DirectPropertyIn,
         raise HTTPException(422, 'وضعیت ساختمان معتبر نیست')
     with pool.connection() as conn:
         with conn.transaction():
-            row = conn.execute('SELECT id,status FROM app.properties WHERE public_code=%s FOR UPDATE', (public_code,)).fetchone()
+            row = conn.execute("SELECT id,status FROM app.properties p WHERE public_code=%s AND to_jsonb(p)->>'deleted_at' IS NULL FOR UPDATE", (public_code,)).fetchone()
             if not row:
                 raise HTTPException(404, 'ملک پیدا نشد')
             if row['status'] not in ('آگهی فروش','غیرفعال'):
@@ -680,7 +688,7 @@ def set_property_visibility(public_code: str, active: bool,
                             user=Depends(require_roles('owner','admin','data_entry'))):
     with pool.connection() as conn:
         with conn.transaction():
-            row = conn.execute('SELECT id,status FROM app.properties WHERE public_code=%s FOR UPDATE', (public_code,)).fetchone()
+            row = conn.execute("SELECT id,status FROM app.properties p WHERE public_code=%s AND to_jsonb(p)->>'deleted_at' IS NULL FOR UPDATE", (public_code,)).fetchone()
             if not row:
                 raise HTTPException(404, 'ملک پیدا نشد')
             if row['status'] not in ('آگهی فروش','غیرفعال'):
@@ -699,6 +707,23 @@ def set_property_visibility(public_code: str, active: bool,
             conn.execute('''INSERT INTO app.audit_logs(user_id,action,entity_type,entity_id)
                 VALUES (%s,%s,'property',%s)''',(user['sub'],'reactivate' if active else 'deactivate',row['id']))
     return {'public_code':public_code,'status':new_status}
+
+@admin.delete('/properties/{public_code}')
+def delete_property_listing(public_code: str, user=Depends(require_roles('owner','admin'))):
+    with pool.connection() as conn:
+        with conn.transaction():
+            row = conn.execute("""UPDATE app.properties SET deleted_at=now(),
+                status=CASE WHEN status='آگهی فروش' THEN 'غیرفعال' ELSE status END
+                WHERE public_code=%s AND deleted_at IS NULL RETURNING id""",(public_code,)).fetchone()
+            if not row:
+                return {'ok': True}
+            conn.execute("""UPDATE app.listings SET status='closed',is_public=false,closed_at=COALESCE(closed_at,now())
+                WHERE market_record_id IN (SELECT id FROM app.market_records WHERE property_id=%s)
+                AND (status='published' OR is_public)""",(row['id'],))
+            conn.execute("""INSERT INTO app.audit_logs(user_id,action,entity_type,entity_id)
+                VALUES (%s,'delete_listing','property',%s)""",(user['sub'],row['id']))
+    return {'ok': True}
+
 
 class PriceRangeIn(BaseModel):
     region_id: str
@@ -722,7 +747,7 @@ class SaleIn(BaseModel):
 def sell_property(public_code: str, payload: SaleIn, user=Depends(require_roles('owner','admin','data_entry'))):
     with pool.connection() as conn:
         with conn.transaction():
-            row = conn.execute("SELECT id,status FROM app.properties WHERE public_code=%s FOR UPDATE", (public_code,)).fetchone()
+            row = conn.execute("SELECT id,status FROM app.properties p WHERE public_code=%s AND to_jsonb(p)->>'deleted_at' IS NULL FOR UPDATE", (public_code,)).fetchone()
             if not row:
                 raise HTTPException(404, 'ملک پیدا نشد')
             if row['status'] != 'آگهی فروش':
@@ -747,7 +772,7 @@ def save_estimate(payload: EstimateIn, user=Depends(require_roles('owner','admin
     if not payload.segment.startswith('land_') and payload.region_key != 'all':
         raise HTTPException(422, 'برای زیربنا و مسکن مهر، منطقه باید کل اوز باشد')
     with pool.connection() as conn:
-        if payload.region_key != 'all' and not conn.execute("SELECT 1 FROM app.regions WHERE slug=%s AND LEFT(slug, 2) = 'R-'", (payload.region_key,)).fetchone():
+        if payload.region_key != 'all' and not conn.execute("SELECT 1 FROM app.regions WHERE slug=%s AND LEFT(slug, 2) = 'R-' AND "+LAND_PRICE_REGION, (payload.region_key,)).fetchone():
             raise HTTPException(422, 'منطقه معتبر نیست')
         row = conn.execute("""INSERT INTO app.monthly_price_estimates(period,segment,region_key,value_toman)
             VALUES (%s,%s,%s,%s) ON CONFLICT(period,segment,region_key)
@@ -763,6 +788,9 @@ def save_estimate(payload: EstimateIn, user=Depends(require_roles('owner','admin
 def list_estimates(user=Depends(require_roles('owner','admin'))):
     with pool.connection() as conn:
         rows = conn.execute("""SELECT period,segment,region_key,value_toman,updated_at FROM app.monthly_price_estimates
+              WHERE region_key='all' OR EXISTS (
+                  SELECT 1 FROM app.regions WHERE slug=region_key AND """ + LAND_PRICE_REGION + """
+              )
               ORDER BY period DESC,segment,region_key LIMIT 200""").fetchall()
     return {'items': [dict(r) for r in rows]}
 
@@ -778,7 +806,9 @@ def update_property_location(public_code: str, payload: PropertyLocationIn,
     with pool.connection() as conn:
         with conn.transaction():
             row = conn.execute("""UPDATE app.properties SET latitude=%s, longitude=%s
-                                  WHERE public_code=%s RETURNING id,public_code""",
+                                  WHERE public_code=%s AND to_jsonb(properties)->>'deleted_at' IS NULL
+                                  AND property_type_id NOT IN (SELECT id FROM app.property_types WHERE code='national_housing')
+                                  RETURNING id,public_code""",
                                (payload.latitude,payload.longitude,public_code)).fetchone()
             if not row:
                 raise HTTPException(404,"ملک پیدا نشد")
@@ -840,7 +870,7 @@ def update_featured_order(conn, public_code, payload):
                 ELSE COALESCE((SELECT min(featured_position) FROM app.properties WHERE featured_at IS NOT NULL), 0)-1
             END,
             featured_at = CASE WHEN %s THEN COALESCE(featured_at, clock_timestamp()) END
-            WHERE public_code=%s AND (NOT %s OR status='آگهی فروش')
+            WHERE public_code=%s AND to_jsonb(properties)->>'deleted_at' IS NULL AND (NOT %s OR status='آگهی فروش')
             RETURNING featured_at""",(payload.enabled,payload.enabled,public_code,payload.enabled)).fetchone()
 
     ordered=conn.execute("SELECT public_code, featured_at FROM ("+PUBLIC_SELECT+
@@ -907,7 +937,7 @@ def list_direct_properties(
         SELECT public_code,row_number() OVER (ORDER BY """+FEATURED_ORDER+""") AS featured_rank
         FROM ("""+PUBLIC_SELECT+""") active WHERE featured_at IS NOT NULL
     ) feature ON feature.public_code=p.public_code """
-    clauses=['strpos(lower(p.public_code),lower(%s))>0']
+    clauses=['strpos(lower(p.public_code),lower(%s))>0', "to_jsonb(p)->>'deleted_at' IS NULL"]
     params=[code]
     if words:
         searchable="""lower(translate(concat_ws(' ',p.public_code,t.name,r.name,p.general_area,

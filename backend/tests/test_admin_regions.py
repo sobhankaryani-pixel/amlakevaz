@@ -7,14 +7,26 @@ def test_admin_can_add_a_region_to_the_existing_lists(system):
     assert client.post(path, json={"name": "محله نو"}).status_code == 401
     assert client.post(path, headers=owner, json={"name": "   "}).status_code == 400
 
+    existing = must(client.get("/api/admin/reference", headers=owner))["regions"]
+    last = max((int(row["slug"][2:]) for row in existing if row["slug"][2:].isdigit()), default=0)
     region = must(client.post(path, headers=owner, json={"name": "  شهرک   نو  "}), 201)
     assert region["name"] == "شهرک نو"
-    assert region["slug"].startswith("R-")
-    assert region in must(client.get("/api/admin/reference", headers=owner))["regions"]
+    assert region["slug"] == f"R-{last+1:02d}"
+    assert {**region, "land_price_eligible": True} in must(client.get("/api/admin/reference", headers=owner))["regions"]
     assert {"name": region["name"], "slug": region["slug"]} in must(
         client.get("/api/public/submission-regions")
     )["items"]
     assert client.post(path, headers=owner, json={"name": "شهرك‌نو"}).status_code == 409
+
+    garden_region = must(client.post(path, headers=owner, json={"name": "چدرو"}), 201)
+    assert garden_region["slug"] == f"R-{last+2:02d}"
+    prices = must(client.get("/api/public/regional-land-prices"))["items"]
+    assert any(row["slug"] == region["slug"] and row["value_toman"] is None for row in prices)
+    assert all(row["slug"] != garden_region["slug"] for row in prices)
+    assert client.post("/api/admin/index-prices", headers=owner, json={
+        "period": "1405/09", "segment": "land_residential",
+        "region_key": garden_region["slug"], "value_toman": 10000000,
+    }).status_code == 422
 
 
 def test_sample_rotation_is_persisted_and_does_not_replace_an_uploaded_photo(system):
@@ -53,3 +65,13 @@ def test_sample_rotation_is_persisted_and_does_not_replace_an_uploaded_photo(sys
         """)
         conn.commit()
     assert client.post(path, headers=owner).status_code == 409
+
+    delete_path = "/api/admin/properties/SAMPLE-QA"
+    assert client.delete(delete_path).status_code == 401
+    assert must(client.delete(delete_path, headers=owner))["ok"]
+    assert must(client.delete(delete_path, headers=owner))["ok"]
+    assert must(client.get("/api/admin/properties/direct", headers=owner))["items"] == []
+    assert must(client.get("/api/public/property-cards"))["items"] == []
+    assert client.get("/api/public/properties/SAMPLE-QA").status_code == 404
+    with db.connection() as conn:
+        assert conn.execute("SELECT deleted_at FROM app.properties WHERE public_code='SAMPLE-QA'").fetchone()["deleted_at"]

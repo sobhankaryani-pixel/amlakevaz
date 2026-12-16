@@ -242,7 +242,7 @@ PUBLIC_SELECT='''SELECT p.public_code,t.code AS property_code,t.name AS property
  FROM app.listings l JOIN app.market_records m ON m.id=l.market_record_id
  WHERE l.is_public=true AND l.status='published'
  ORDER BY m.property_id,l.published_at DESC NULLS LAST,l.id DESC) l ON l.property_id=p.id
- WHERE p.status='آگهی فروش' '''
+ WHERE p.status='آگهی فروش' AND to_jsonb(p)->>'deleted_at' IS NULL '''
 
 @launch.get('/api/public/properties/{code}')
 def public_property(code:str):
@@ -262,7 +262,7 @@ def sitemap_data():
     with pool.connection() as conn:
         rows=conn.execute("""SELECT DISTINCT p.public_code,p.updated_at FROM app.properties p
           JOIN app.market_records m ON m.property_id=p.id JOIN app.listings l ON l.market_record_id=m.id
-          WHERE p.status='آگهی فروش' AND l.status='published' AND l.is_public=true ORDER BY p.public_code""").fetchall()
+          WHERE p.status='آگهی فروش' AND to_jsonb(p)->>'deleted_at' IS NULL AND l.status='published' AND l.is_public=true ORDER BY p.public_code""").fetchall()
         regions = conn.execute("""
             SELECT r.slug FROM app.regions r
             WHERE r.is_public AND left(r.slug, 2) = 'R-'

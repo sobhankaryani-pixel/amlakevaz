@@ -33,7 +33,7 @@ test('seller forms submit shop and garden without local drafts; admin reaches it
    if(url.endsWith('/property-submissions')&&options.method==='POST'){sent.push(JSON.parse(options.body));data={id,tracking_code:123456,message:'درخواست ثبت شد'}};
    if(url.endsWith('/admin/me'))data={sub:id,role:'owner'};
    if(url.endsWith('/245/sample-photo')&&options.method==='POST')data={sample_photo_index:1};
-   if(url.endsWith('/admin/regions')&&options.method==='POST'){assert.equal(JSON.parse(options.body).name,'محله نو');status=201;data={id:'new-region',slug:'R-new-region',name:'محله نو'}}
+   if(url.endsWith('/admin/regions')&&options.method==='POST'){assert.equal(JSON.parse(options.body).name,'محله نو');status=201;data={id:'new-region',slug:'R-02',name:'محله نو'}}
    if(url.endsWith('/reference'))data={property_types:[{id,code:'raw_land',name:'زمین'},{id:'shop-type',code:'shop',name:'مغازه'},{id:'garden-type',code:'urban_garden',name:'باغ شهری'}],regions:[{id,slug:'R-01',name:'مرکز شهر'}]};
    if(url.includes('/properties/direct?')){
     const params=new URL(url).searchParams,offset=Number(params.get('offset')),limit=Number(params.get('limit'));offsets.push(offset);
@@ -94,7 +94,7 @@ test('seller forms submit shop and garden without local drafts; admin reaches it
   const thumb=document.querySelector('.property-sample-admin img').getAttribute('src');
   await click('تغییر عکس نمونه');assert.notEqual(document.querySelector('.property-sample-admin img').getAttribute('src'),thumb);
   await click('تعیین موقعیت');assert.equal(scrolledTo,'موقعیت ملک 245');assert.equal(document.activeElement.textContent,scrolledTo);
-  await click('مدیریت مناطق');await fill('نام منطقه','محله نو');await click('ثبت منطقه');assert.ok([...document.querySelectorAll('.panel li')].some(item=>item.textContent==='محله نو'));
+  await click('مدیریت مناطق');await fill('نام منطقه','محله نو');await click('ثبت منطقه');assert.ok([...document.querySelectorAll('.panel li')].some(item=>item.textContent==='R-02 — محله نو'));
   await click('درخواست‌های ثبت ملک');await click('انتقال به فرم ثبت',0);assert.ok(document.body.textContent.includes('مشخصات مغازه'));assert.ok([...document.querySelectorAll('input')].some(x=>x.value==='55'));
   await click('درخواست‌های ثبت ملک');await click('انتقال به فرم ثبت',1);assert.ok(document.body.textContent.includes('مشخصات باغ شهری'));assert.ok([...document.querySelectorAll('input')].some(x=>x.value==='300'));
   await act(async()=>instance.unmount());instance=null;

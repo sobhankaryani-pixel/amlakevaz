@@ -188,7 +188,7 @@ def review(request_id:UUID,payload:ReviewIn,user=owner):
     else:
      details=validated_details(row['details'],SUBMISSION_MODEL,{'id':str(agency['id']),'name':agency['name'],'phone':agency['phone'],'role':'agency'})
      property_id=publish(conn,file,details,user)
-     if payload.latitude is not None:conn.execute('UPDATE app.properties SET latitude=%s,longitude=%s WHERE id=%s',(payload.latitude,payload.longitude,property_id))
+     if payload.latitude is not None and details['kind']!='national':conn.execute('UPDATE app.properties SET latitude=%s,longitude=%s WHERE id=%s',(payload.latitude,payload.longitude,property_id))
      conn.execute('UPDATE app.agency_files SET property_id=%s WHERE id=%s',(property_id,file['id']))
    conn.execute('UPDATE app.agency_requests SET status=%s,review_note=%s,reviewed_by=%s,reviewed_at=now() WHERE id=%s',(payload.decision,payload.note.strip(),user['sub'],request_id))
    conn.execute("INSERT INTO app.audit_logs(user_id,action,entity_type,entity_id) VALUES (%s,%s,'agency_request',%s)",(user['sub'],'agency_'+payload.decision,request_id))
@@ -205,7 +205,7 @@ def publish(conn,file,data,user):
  kind=conn.execute('SELECT id FROM app.property_types WHERE code=%s',(kinds[data['kind']],)).fetchone()
  region=conn.execute('SELECT id,name FROM app.regions WHERE slug=%s AND is_public=true AND slug LIKE %s',(data.get('region_key') or '','R-%')).fetchone()
  if not kind or not region:raise HTTPException(422,'نوع ملک و منطقه را کامل کنید؛ منطقه برای انتشار لازم است.')
- fields={'latitude':data.get('latitude'),'longitude':data.get('longitude'),'property_type_id':kind['id'],'region_id':region['id'],'general_area':data.get('neighborhood'),'area_m2':data.get('area_m2'),'building_area_m2':data.get('building_area_m2'),'commercial_area_m2':data.get('commercial_area_m2'),'usage_type':data.get('usage_type'),'public_notes':data.get('extra_details'),'land_length_m':data.get('land_length_m'),'land_width_m':data.get('land_width_m'),'street_frontage_m':data.get('street_frontage_m'),'house_condition':data.get('house_condition'),'bedrooms':data.get('bedrooms'),'floor_count':data.get('floor_count'),'build_year':data.get('build_year'),'mehr_section':data.get('mehr_section'),'mehr_level':data.get('mehr_level'),'national_phase':data.get('national_phase'),'national_block':data.get('national_block'),'national_level':data.get('national_level'),'national_stage':data.get('national_stage'),'media':Jsonb(data.get('media',[])),'cover_photo_url':next((m['url'] for m in data.get('media',[]) if m['kind']=='image'),None),'status':'آگهی فروش'}
+ fields={'latitude':None if data['kind']=='national' else data.get('latitude'),'longitude':None if data['kind']=='national' else data.get('longitude'),'property_type_id':kind['id'],'region_id':region['id'],'general_area':data.get('neighborhood'),'area_m2':data.get('area_m2'),'building_area_m2':data.get('building_area_m2'),'commercial_area_m2':data.get('commercial_area_m2'),'usage_type':data.get('usage_type'),'public_notes':data.get('extra_details'),'land_length_m':data.get('land_length_m'),'land_width_m':data.get('land_width_m'),'street_frontage_m':data.get('street_frontage_m'),'house_condition':data.get('house_condition'),'bedrooms':data.get('bedrooms'),'floor_count':data.get('floor_count'),'build_year':data.get('build_year'),'mehr_section':data.get('mehr_section'),'mehr_level':data.get('mehr_level'),'national_phase':data.get('national_phase'),'national_block':data.get('national_block'),'national_level':data.get('national_level'),'national_stage':data.get('national_stage'),'media':Jsonb(data.get('media',[])),'cover_photo_url':next((m['url'] for m in data.get('media',[]) if m['kind']=='image'),None),'status':'آگهی فروش'}
  property_id=file['property_id']
  frontage=data.get('land_frontage_type')
  if frontage is not None or (property_id and conn.execute(
@@ -215,7 +215,10 @@ def publish(conn,file,data,user):
  if not property_id:
   fields={'public_code':allocate_code(conn),**fields}
   property_id=conn.execute('INSERT INTO app.properties('+','.join(fields)+') VALUES ('+','.join(['%s']*len(fields))+') RETURNING id',tuple(fields.values())).fetchone()['id']
- else:conn.execute('UPDATE app.properties SET '+','.join(k+'=%s' for k in fields)+' WHERE id=%s',(*fields.values(),property_id))
+ else:
+  updated=conn.execute('UPDATE app.properties p SET '+','.join(k+'=%s' for k in fields)+
+   " WHERE id=%s AND to_jsonb(p)->>'deleted_at' IS NULL RETURNING id",(*fields.values(),property_id)).fetchone()
+  if not updated:raise HTTPException(409,'این آگهی از فهرست حذف شده است.')
  record=conn.execute('SELECT id FROM app.market_records WHERE property_id=%s ORDER BY created_at DESC LIMIT 1 FOR UPDATE',(property_id,)).fetchone()
  if not record:record=conn.execute("INSERT INTO app.market_records(property_id,record_month,property_type_id,region_id,region_name_snapshot,status,is_public) VALUES (%s,CURRENT_DATE,%s,%s,%s,'verified',true) RETURNING id",(property_id,kind['id'],region['id'],region['name'])).fetchone()
  else:conn.execute('UPDATE app.market_records SET property_type_id=%s,region_id=%s,region_name_snapshot=%s,is_public=true WHERE id=%s',(kind['id'],region['id'],region['name'],record['id']))
