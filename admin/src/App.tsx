@@ -140,7 +140,7 @@ export default function App(){
  },[token,section,!!kind,editCode,pendingApprovalCode,codeNonce,codeRetry]);
  const [estimate,setEstimate]=useState({period:'',segment:'land_residential',region_key:'',value_toman:''});
  const set=(key:keyof Form,value:string)=>setForm(v=>({...v,[key]:value}));
- async function request(path:string,options:RequestInit={}){const r=await fetch(API+path,{...options,headers:{Authorization:`Bearer ${token}`,...options.headers}});const d=await r.json();if(r.status===401){clearAdminSession('برای ادامه دوباره وارد شوید.');throw Error('برای ادامه دوباره وارد شوید.')}if(!r.ok)throw Error(typeof d.detail==='string'?d.detail:'درخواست انجام نشد');return d;}
+ async function request(path:string,options:RequestInit={}){const r=await fetch(API+path,{...options,headers:{Authorization:`Bearer ${token}`,...options.headers}});const d=await r.json();if(r.status===401){clearAdminSession('برای ادامه دوباره وارد شوید.');throw Error('برای ادامه دوباره وارد شوید.')}if(options.method==='DELETE'&&(r.status===404||r.status===405)&&['Not Found','Method Not Allowed'].includes(d.detail))throw Error('نسخهٔ بک‌اند روی سرور هنوز قابلیت حذف آگهی را ندارد.');if(!r.ok)throw Error(typeof d.detail==='string'?d.detail:'درخواست انجام نشد');return d;}
  useEffect(()=>{if(!token)return;let live=true;request('/api/admin/me').then(d=>{if(live)setAdminIdentity(d)}).catch(e=>{if(live)setError(e.message)});request('/api/admin/reference').then(d=>{if(live){setTypes(d.property_types);setRegions(d.regions)}}).catch(e=>{if(live)setError(e.message)});return()=>{live=false}},[token]);
  useEffect(()=>{
   if(!token||section!=='املاک ثبت‌شده')return;

@@ -710,18 +710,23 @@ def set_property_visibility(public_code: str, active: bool,
 
 @admin.delete('/properties/{public_code}')
 def delete_property_listing(public_code: str, user=Depends(require_roles('owner','admin'))):
-    with pool.connection() as conn:
-        with conn.transaction():
-            row = conn.execute("""UPDATE app.properties SET deleted_at=now(),
-                status=CASE WHEN status='آگهی فروش' THEN 'غیرفعال' ELSE status END
-                WHERE public_code=%s AND deleted_at IS NULL RETURNING id""",(public_code,)).fetchone()
-            if not row:
-                return {'ok': True}
-            conn.execute("""UPDATE app.listings SET status='closed',is_public=false,closed_at=COALESCE(closed_at,now())
-                WHERE market_record_id IN (SELECT id FROM app.market_records WHERE property_id=%s)
-                AND (status='published' OR is_public)""",(row['id'],))
-            conn.execute("""INSERT INTO app.audit_logs(user_id,action,entity_type,entity_id)
-                VALUES (%s,'delete_listing','property',%s)""",(user['sub'],row['id']))
+    try:
+        with pool.connection() as conn:
+            with conn.transaction():
+                row = conn.execute("""UPDATE app.properties SET deleted_at=now(),
+                    status=CASE WHEN status='آگهی فروش' THEN 'غیرفعال' ELSE status END
+                    WHERE public_code=%s AND deleted_at IS NULL RETURNING id""",(public_code,)).fetchone()
+                if not row:
+                    return {'ok': True}
+                conn.execute("""UPDATE app.listings SET status='closed',is_public=false,closed_at=COALESCE(closed_at,now())
+                    WHERE market_record_id IN (SELECT id FROM app.market_records WHERE property_id=%s)
+                    AND (status='published' OR is_public)""",(row['id'],))
+                conn.execute("""INSERT INTO app.audit_logs(user_id,action,entity_type,entity_id)
+                    VALUES (%s,'delete_listing','property',%s)""",(user['sub'],row['id']))
+    except UndefinedColumn as exc:
+        if exc.diag.column_name not in (None, 'deleted_at'):
+            raise
+        raise HTTPException(503, 'برای حذف آگهی، تغییر دیتابیس 0029 باید روی سرور اجرا شود.') from exc
     return {'ok': True}
 
 
