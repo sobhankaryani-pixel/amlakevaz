@@ -79,3 +79,33 @@
  background:#e2f5e9;
  color:#185436;
 }
+
+.property-feature-controls,
+.property-feature-order {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.property-feature-controls .property-feature-rank {
+  display: inline-grid;
+  place-items: center;
+  min-width: 28px;
+  min-height: 28px;
+  padding: 2px 6px;
+  border: 1px solid #abc3d7;
+  border-radius: 8px;
+  background: #edf5fc;
+  color: #163653;
+  font-size: .8rem;
+  font-weight: 700;
+}
+
+.property-feature-order {
+  margin-block-start: 6px;
+}
+
+.property-feature-order input {
+  width: 5rem;
+}

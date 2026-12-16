@@ -215,6 +215,8 @@ SAMPLE_LAND_FRONTS_SQL = """CASE
  WHEN p.public_notes ~ 'دو[[:space:]‌-]*(بر|کله)' THEN 2
  ELSE 1 END"""
 
+FEATURED_ORDER = "featured_position ASC NULLS LAST, featured_at DESC, public_code DESC"
+
 # Deliberately excludes private_address, seller phones, internal notes and exact unit identifiers.
 PUBLIC_SELECT='''SELECT p.public_code,t.code AS property_code,t.name AS property_type,
  r.name AS region,r.slug AS region_key,p.general_area AS neighborhood,p.area_m2,p.building_area_m2,
@@ -230,6 +232,7 @@ PUBLIC_SELECT='''SELECT p.public_code,t.code AS property_code,t.name AS property
    WHEN p.public_notes ~ 'تک[[:space:]‌-]*بر' THEN 'تک بر'
  END) AS land_frontage_type,
  (to_jsonb(p)->>'featured_at')::timestamptz AS featured_at,
+ (to_jsonb(p)->>'featured_position')::bigint AS featured_position,
  p.street_frontage_m,p.floor,p.land_length_m,p.land_width_m,p.registration_month,p.updated_at,
  l.asking_price_toman,l.published_at,
  (SELECT max(a.created_at) FROM app.audit_logs a WHERE a.entity_type='property' AND a.entity_id=p.id AND a.action='availability_checked') AS availability_checked_at

@@ -29,7 +29,7 @@ from .thumbnails import router as thumbnails_router
 from .availability import router as availability_router
 from .private_media import router as private_media_router
 from .inquiries import router as inquiry_router
-from .launch import launch,MediaItem,validate_media,limit_request,public_page,SAMPLE_LAND_FRONTS_SQL
+from .launch import launch,MediaItem,validate_media,limit_request,public_page,SAMPLE_LAND_FRONTS_SQL,PUBLIC_SELECT,FEATURED_ORDER
 from fastapi import Request
 from starlette.responses import JSONResponse
 
@@ -515,7 +515,7 @@ def check_national(payload: DirectPropertyIn):
 @public.get('/property-cards')
 def public_property_cards(offset:int=Query(default=0,ge=0,le=2000000000),limit:int=Query(default=24,ge=1,le=100),featured:bool=False):
     if featured:
-        return public_page('featured_at IS NOT NULL',(),offset,limit,order='featured_at DESC,public_code DESC')
+        return public_page('featured_at IS NOT NULL',(),offset,limit,order=FEATURED_ORDER)
     return public_page('true',(),offset,limit)
 
 @public.get('/map-listings')
@@ -827,16 +827,43 @@ def advance_property_sample(public_code: str, user=Depends(require_roles("owner"
 
 class FeaturedPropertyIn(BaseModel):
     enabled: bool
+    position: int | None = Field(default=None, ge=1)
+
+
+def update_featured_order(conn, public_code, payload):
+    # Serialize updates to the shared homepage order across admin sessions.
+    conn.execute("SELECT pg_advisory_xact_lock(23187, 492)")
+    if payload.position is None:
+        return conn.execute("""UPDATE app.properties SET
+            featured_position = CASE WHEN NOT %s THEN NULL
+                WHEN featured_at IS NOT NULL THEN featured_position
+                ELSE COALESCE((SELECT min(featured_position) FROM app.properties WHERE featured_at IS NOT NULL), 0)-1
+            END,
+            featured_at = CASE WHEN %s THEN COALESCE(featured_at, clock_timestamp()) END
+            WHERE public_code=%s AND (NOT %s OR status='آگهی فروش')
+            RETURNING featured_at""",(payload.enabled,payload.enabled,public_code,payload.enabled)).fetchone()
+
+    ordered=conn.execute("SELECT public_code, featured_at FROM ("+PUBLIC_SELECT+
+        ") AS active WHERE featured_at IS NOT NULL ORDER BY "+FEATURED_ORDER).fetchall()
+    by_code={row['public_code']:row for row in ordered}
+    if not payload.enabled or public_code not in by_code:
+        raise HTTPException(409,'فقط ترتیب آگهی ویژهٔ فعال را می‌توان تغییر داد.')
+    if payload.position>len(ordered):
+        raise HTTPException(422,f'شماره باید بین ۱ و {len(ordered)} باشد.')
+    codes=list(by_code)
+    codes.remove(public_code)
+    codes.insert(payload.position-1,public_code)
+    conn.execute("""UPDATE app.properties p SET featured_position=ordered.position
+        FROM unnest(%s::text[]) WITH ORDINALITY AS ordered(code,position)
+        WHERE p.public_code=ordered.code AND p.featured_at IS NOT NULL""",(codes,))
+    return {'featured_at':by_code[public_code]['featured_at']}
 
 
 @admin.put('/properties/{public_code}/featured')
 def set_featured_property(public_code:str,payload:FeaturedPropertyIn,user=Depends(require_roles("owner","admin","data_entry"))):
     try:
         with pool.connection() as conn:
-            row=conn.execute("""UPDATE app.properties SET featured_at=
-                  CASE WHEN %s THEN COALESCE(featured_at,clock_timestamp()) ELSE NULL END
-                WHERE public_code=%s AND (NOT %s OR status='آگهی فروش')
-                RETURNING featured_at""",(payload.enabled,public_code,payload.enabled)).fetchone()
+            row=update_featured_order(conn,public_code,payload)
             if row is None:
                 raise HTTPException(409,'فقط آگهی فعال را می‌توان ویژه کرد.')
             conn.commit()
@@ -866,7 +893,7 @@ def list_direct_properties(
         'area':'COALESCE(p.area_m2,p.building_area_m2,p.commercial_area_m2)',
         'price':"CASE WHEN p.status='فروخته شده' THEN s.sale_price_toman ELSE l.asking_price_toman END",
         'location':'(p.latitude IS NOT NULL AND p.longitude IS NOT NULL)',
-        'featured':"(to_jsonb(p)->>'featured_at')::timestamptz",
+        'featured':'feature.featured_rank',
     }[sort]
     relations="""          FROM app.properties p JOIN app.property_types t ON t.id=p.property_type_id
           LEFT JOIN app.regions r ON r.id=p.region_id
@@ -875,6 +902,11 @@ def list_direct_properties(
             ORDER BY l.published_at DESC NULLS LAST LIMIT 1) l ON true
           LEFT JOIN app.property_sales s ON s.property_id=p.id
 """
+    # Rank all public featured listings before filtering or paginating this table.
+    featured_ranks=""" LEFT JOIN (
+        SELECT public_code,row_number() OVER (ORDER BY """+FEATURED_ORDER+""") AS featured_rank
+        FROM ("""+PUBLIC_SELECT+""") active WHERE featured_at IS NOT NULL
+    ) feature ON feature.public_code=p.public_code """
     clauses=['strpos(lower(p.public_code),lower(%s))>0']
     params=[code]
     if words:
@@ -901,14 +933,14 @@ def list_direct_properties(
           p.mehr_block,p.floor AS mehr_floor,p.mehr_unit,p.national_phase,p.national_block,p.national_level,p.national_stage,
           p.national_notes,p.build_year,p.bedrooms,p.land_length_m,p.land_width_m,p.mehr_section,
           to_jsonb(p)->>'land_frontage_type' AS land_frontage_type,
-          to_jsonb(p)->>'featured_at' AS featured_at,
+          to_jsonb(p)->>'featured_at' AS featured_at,feature.featured_rank,
           p.mehr_level,p.house_condition,p.floor_count,p.cover_photo_url,p.media,p.updated_at,p.latitude,p.longitude,
           COALESCE((to_jsonb(p)->>'sample_photo_index')::integer, 0) AS sample_photo_index,
           """ + SAMPLE_LAND_FRONTS_SQL + """ AS sample_land_fronts,
           (SELECT max(a.created_at) FROM app.audit_logs a WHERE a.entity_type='property' AND a.entity_id=p.id AND a.action='availability_checked') AS availability_checked_at,
           t.name AS property_type,t.code AS property_type_code,r.name AS region,
           l.asking_price_toman,s.sale_date,s.sale_price_toman
-""" + relations + where + order + ' LIMIT %s OFFSET %s',(*params,limit,offset)).fetchall()
+""" + relations + featured_ranks + where + order + ' LIMIT %s OFFSET %s',(*params,limit,offset)).fetchall()
     return {"items":[dict(row) for row in rows],"total":total,"offset":offset,"limit":limit}
 
 
