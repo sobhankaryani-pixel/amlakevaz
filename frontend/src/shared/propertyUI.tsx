@@ -40,16 +40,22 @@ function FeaturedIcon({name}:{name:keyof typeof featuredIcons}){
  return <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={featuredIcons[name]}/></svg>;
 }
 
+function nationalPhaseLabel(item:Property){
+ const phase=item.national_phase?.trim();
+ return phase?`فاز ${phase.replace(/[0-9]/g,d=>'۰۱۲۳۴۵۶۷۸۹'[Number(d)])}`:'فاز ثبت نشده';
+}
+
 function FeaturedListingBody({item}:{item:Property}){
  const kind=kindOf(item);
- const isHome=['villa','apartment','mehr','national'].includes(kind);
+ const isNational=kind==='national';
+ const isHome=['villa','apartment','mehr'].includes(kind);
  const area=(kind==='land'||kind==='garden')?item.area_m2:item.commercial_area_m2||item.area_m2;
  const homeAreas=[['زمین',item.area_m2],['زیربنا',item.building_area_m2]] as const;
- const location=[item.region,item.neighborhood!==item.region?item.neighborhood:null].filter(Boolean).join('، ')||'اوز';
+ const location=isNational?nationalPhaseLabel(item):[item.region,item.neighborhood!==item.region?item.neighborhood:null].filter(Boolean).join('، ')||'اوز';
  return <div className="listing-body featured-listing-body">
   <h3>{listingType(item)}</h3>
   <div className="featured-listing-location"><span><FeaturedIcon name="pin"/><span className="featured-location-name" title={location}>{location}</span></span><small>کد {item.public_code}</small></div>
-  {isHome&&(item.area_m2||item.building_area_m2)?<div className="featured-listing-facts featured-listing-home-areas">
+  {isNational?<div className="featured-listing-facts"><span>{item.national_stage?.trim()||'مرحلهٔ پیشرفت ثبت نشده'}</span></div>:isHome&&(item.area_m2||item.building_area_m2)?<div className="featured-listing-facts featured-listing-home-areas">
    {homeAreas.map(([label,value])=>value?<span key={label} aria-label={`${label} ${Number(value).toLocaleString('fa-IR')} متر مربع`}>
     <small>{label}</small> {Number(value).toLocaleString('fa-IR')} متر
    </span>:null)}
@@ -61,7 +67,7 @@ function FeaturedListingBody({item}:{item:Property}){
  </div>;
 }
 
-export function ListingCard({item,onOpen,eager=false,featured=false}:{item:Property;onOpen:(item:Property)=>void;eager?:boolean;featured?:boolean}){const [broken,setBroken]=useState(false),[original,setOriginal]=useState(false);const full=imageUrl(item);const photo=full?(original?full:thumbnailUrl(full)):null;useEffect(()=>{setBroken(false);setOriginal(false)},[item.cover_photo_url]);return <article className="listing-card"><a href={propertyPath(item.public_code)} className="listing-open" onClick={event=>{if(event.button===0&&!event.metaKey&&!event.ctrlKey&&!event.shiftKey&&!event.altKey){event.preventDefault();onOpen(item)}}} aria-label={`مشخصات ملک ${item.public_code}`}><div className="listing-image">{photo&&!broken?<img src={photo} alt={`تصویر ثبت‌شده برای ${item.property_type}`} loading={eager?'eager':'lazy'} fetchPriority={eager?'auto':'low'} decoding="async" onError={()=>{if(!original&&photo!==full)setOriginal(true);else setBroken(true)}}/>:full?<div className="listing-image-empty">تصویر در دسترس نیست</div>:<PropertySample property={item}/>}<span className="listing-tag">{item.property_type}</span></div>{featured?<FeaturedListingBody item={item}/>:<div className="listing-body"><span className="listing-code">کد ملک {item.public_code}</span><h3>{item.property_type} در {item.neighborhood||item.region||'اوز'}</h3><p>{facts(item).length?facts(item).join(' · '):'مشخصات بیشتر در آگهی'}</p><div className="listing-location"><span aria-hidden="true">⌖</span>{item.region||'اوز'}{item.neighborhood&&item.neighborhood!==item.region?`، ${item.neighborhood}`:''}</div><strong className="listing-price"><b>{Number(item.asking_price_toman).toLocaleString('fa-IR')}</b> <small>تومان</small></strong></div>}</a></article>}
+export function ListingCard({item,onOpen,eager=false,featured=false}:{item:Property;onOpen:(item:Property)=>void;eager?:boolean;featured?:boolean}){const [broken,setBroken]=useState(false),[original,setOriginal]=useState(false);const full=imageUrl(item);const photo=full?(original?full:thumbnailUrl(full)):null;useEffect(()=>{setBroken(false);setOriginal(false)},[item.cover_photo_url]);return <article className="listing-card"><a href={propertyPath(item.public_code)} className="listing-open" onClick={event=>{if(event.button===0&&!event.metaKey&&!event.ctrlKey&&!event.shiftKey&&!event.altKey){event.preventDefault();onOpen(item)}}} aria-label={`مشخصات ملک ${item.public_code}`}><div className="listing-image">{photo&&!broken?<img src={photo} alt={`تصویر ثبت‌شده برای ${item.property_type}`} loading={eager?'eager':'lazy'} fetchPriority={eager?'auto':'low'} decoding="async" onError={()=>{if(!original&&photo!==full)setOriginal(true);else setBroken(true)}}/>:full?<div className="listing-image-empty">تصویر در دسترس نیست</div>:<PropertySample property={item}/>}<span className="listing-tag">{item.property_type}</span></div>{featured?<FeaturedListingBody item={item}/>:<div className="listing-body"><span className="listing-code">کد ملک {item.public_code}</span><h3>{item.property_type} در {item.neighborhood||item.region||'اوز'}</h3><p>{kindOf(item)==='national'?(item.national_stage?.trim()||'مرحلهٔ پیشرفت ثبت نشده'):facts(item).length?facts(item).join(' · '):'مشخصات بیشتر در آگهی'}</p><div className="listing-location"><span aria-hidden="true">⌖</span>{kindOf(item)==='national'?nationalPhaseLabel(item):[item.region||'اوز',item.neighborhood!==item.region?item.neighborhood:null].filter(Boolean).join('، ')}</div><strong className="listing-price"><b>{Number(item.asking_price_toman).toLocaleString('fa-IR')}</b> <small>تومان</small></strong></div>}</a></article>}
 export function Carousel({items,onOpen}:{items:Property[];onOpen:(p:Property)=>void}){
  const viewport=useRef<HTMLDivElement>(null),drag=useRef<{x:number;left:number;pointer:number;moved:boolean}|null>(null),suppressClick=useRef(false),manualUntil=useRef(0);
  const [edges,setEdges]=useState({overflow:false,start:true,end:false,progress:0}),[paused,setPaused]=useState(false),[documentVisible,setDocumentVisible]=useState(document.visibilityState!=='hidden');

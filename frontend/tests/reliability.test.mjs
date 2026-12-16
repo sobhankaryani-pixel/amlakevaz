@@ -20,6 +20,17 @@ test('recovery, real links, account connectivity and mobile photo navigation',as
    const plain=new window.MouseEvent('click',{button:0,bubbles:true,cancelable:true});link.dispatchEvent(plain);assert.equal(opens,1);assert.equal(plain.defaultPrevented,true);
    const modified=new window.MouseEvent('click',{button:0,ctrlKey:true,bubbles:true,cancelable:true});link.addEventListener('click',event=>{assert.equal(event.defaultPrevented,false);event.preventDefault()},{once:true});link.dispatchEvent(modified);assert.equal(opens,1);
   });
+  await t.test('national housing cards show phase and construction stage instead of town and area',async()=>{
+   const item={public_code:'60',property_type:'مسکن ملی',property_code:'national_housing',national_phase:'2',national_stage:'دیوارچینی شده',region:'اوز',building_area_m2:130,asking_price_toman:4500000000};
+   for(const featured of [false,true]){
+    await mount(h(ListingCard,{item,featured,onOpen:()=>{}}));
+    const location=document.querySelector(featured?'.featured-listing-location':'.listing-location').textContent;
+    assert.match(location,/فاز ۲/);
+    assert.doesNotMatch(location,/اوز/);
+    assert.match(document.querySelector('.listing-body').textContent,/دیوارچینی شده/);
+    assert.doesNotMatch(document.querySelector('.listing-body').textContent,/زیربنا|۱۳۰/);
+   }
+  });
   await t.test('public detail previews the selected sample or real photo without a change control',async()=>{
    put('fetch',async()=>new Response('{}'));
    const land={public_code:'40',property_type:'زمین',property_code:'raw_land',sample_land_fronts:2,asking_price_toman:1820000000};
