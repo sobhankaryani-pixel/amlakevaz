@@ -13,6 +13,7 @@ type PublicProperty = {
  area_m2?:number|null;
  building_area_m2?:number|null;
  commercial_area_m2?:number|null;
+ national_phase?:string|null;
 };
 
 const site = 'https://evazmelk.ir';
@@ -32,8 +33,11 @@ function listingLine(item:PublicProperty) {
  const area=land?item.area_m2:item.building_area_m2||item.commercial_area_m2||item.area_m2;
  const title=item.property_type.trim().replace(/^فروش\s+/,'');
  const location=item.neighborhood?.trim()||item.region?.trim()||'اوز';
- const size=Number(area)>0?numberFormat.format(Number(area))+' متری':'';
- return [title,size,title.endsWith(location)?'':location].filter(Boolean).join(' ');
+ const phase=Number(item.national_phase);
+ const detail=item.property_code==='national_housing'
+  ? (phase>=1&&phase<=5&&Number.isInteger(phase)?'فاز '+numberFormat.format(phase):'')
+  : (Number(area)>0?numberFormat.format(Number(area))+' متری':'');
+ return [title,detail,title.endsWith(location)?'':location].filter(Boolean).join(' ');
 }
 
 function messageText(items:PublicProperty[]) {
