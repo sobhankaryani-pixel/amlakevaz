@@ -1,0 +1,88 @@
+name: Deploy backend to Liara
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: liara-evazmelk-api-production
+  cancel-in-progress: false
+
+jobs:
+  deploy-api:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Install deployment tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y postgresql-client
+          npm install --global @liara/cli@9 --no-audit --no-fund
+
+      - name: Check deployment secrets
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          LIARA_TOKEN: ${{ secrets.LIARA_API_TOKEN }}
+        run: |
+          if [ -z "$DATABASE_URL" ] || [ -z "$LIARA_TOKEN" ]; then
+            echo 'DATABASE_URL and LIARA_API_TOKEN must be configured.' >&2
+            exit 1
+          fi
+
+      - name: Apply migrations 0028 and 0029
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          PGCONNECT_TIMEOUT: '15'
+        run: |
+          psql --dbname="$DATABASE_URL" -X -v ON_ERROR_STOP=1 \
+            -c "SET lock_timeout = '10s'; SET statement_timeout = '60s';" \
+            -f database/migrations/0028_featured_property_order.sql \
+            -f database/migrations/0029_region_codes_and_listing_removal.sql
+
+      - name: Deploy evazmelk-api
+        env:
+          LIARA_TOKEN: ${{ secrets.LIARA_API_TOKEN }}
+        run: |
+          release_dir="$RUNNER_TEMP/evazmelk-api-release"
+          mkdir -p "$release_dir/backend"
+          cp Dockerfile.liara liara.json "$release_dir/"
+          cp backend/requirements.txt "$release_dir/backend/"
+          cp -R backend/app "$release_dir/backend/"
+          cd "$release_dir"
+          liara deploy --app="evazmelk-api" --platform=docker --dockerfile=Dockerfile.liara \
+            --api-token="$LIARA_TOKEN" --no-app-logs
+
+      - name: Verify live deletion and featured ordering routes
+        run: |
+          python3 - <<'PY'
+          import json
+          import time
+          from urllib.request import urlopen
+
+          url = 'https://backend.evazmelk.ir/openapi.json'
+          for attempt in range(12):
+              try:
+                  with urlopen(url, timeout=10) as response:
+                      schema = json.load(response)
+                  deletion = schema['paths'].get('/api/admin/properties/{public_code}', {})
+                  featured = schema['components']['schemas'].get('FeaturedPropertyIn', {})
+                  if 'delete' in deletion and 'position' in featured.get('properties', {}):
+                      print('Live backend exposes listing deletion and featured position.')
+                      break
+              except (OSError, ValueError, KeyError) as error:
+                  print(f'Waiting for API ({type(error).__name__}).')
+              time.sleep(5)
+          else:
+              raise SystemExit('Live API does not expose both updated capabilities.')
+          PY
