@@ -75,3 +75,47 @@ def test_sample_rotation_is_persisted_and_does_not_replace_an_uploaded_photo(sys
     assert client.get("/api/public/properties/SAMPLE-QA").status_code == 404
     with db.connection() as conn:
         assert conn.execute("SELECT deleted_at FROM app.properties WHERE public_code='SAMPLE-QA'").fetchone()["deleted_at"]
+
+
+def test_featured_order_matches_admin_and_public_after_moves(system):
+    client, db, owner, _ = system
+    with db.connection() as conn:
+        conn.execute("""
+            WITH properties AS (
+                INSERT INTO app.properties(public_code, property_type_id, region_id, area_m2, status)
+                SELECT codes.code,t.id,r.id,200,'آگهی فروش'
+                FROM (VALUES ('FEATURE-A'),('FEATURE-B'),('FEATURE-C')) codes(code)
+                CROSS JOIN app.property_types t CROSS JOIN app.regions r
+                WHERE t.code='raw_land' AND r.slug='R-QA'
+                RETURNING id,property_type_id,region_id
+            ), records AS (
+                INSERT INTO app.market_records(property_id,record_month,property_type_id,region_id,region_name_snapshot,status)
+                SELECT id,CURRENT_DATE,property_type_id,region_id,'منطقه آزمایشی','published' FROM properties
+                RETURNING id
+            )
+            INSERT INTO app.listings(market_record_id,asking_price_toman,status,is_public,published_at)
+            SELECT id,5000000000,'published',true,now() FROM records
+        """)
+        conn.commit()
+
+    def feature(code, enabled=True, **extra):
+        return must(client.put(f'/api/admin/properties/{code}/featured', headers=owner,
+                               json={'enabled': enabled, **extra}))
+
+    def assert_order(*codes):
+        public = must(client.get('/api/public/property-cards?featured=true'))['items']
+        assert [row['public_code'] for row in public] == list(codes)
+        admin = must(client.get('/api/admin/properties/direct?sort=featured&direction=asc',
+                                headers=owner))['items']
+        assert [(row['public_code'],row['featured_rank']) for row in admin
+                if row['featured_rank'] is not None] == list(zip(codes,range(1,len(codes)+1)))
+
+    feature('FEATURE-A')
+    feature('FEATURE-B')
+    assert_order('FEATURE-B','FEATURE-A')
+    assert feature('FEATURE-A', position=1)['position'] == 1
+    assert_order('FEATURE-A','FEATURE-B')
+    feature('FEATURE-C')
+    assert_order('FEATURE-C','FEATURE-A','FEATURE-B')
+    feature('FEATURE-A', enabled=False)
+    assert_order('FEATURE-C','FEATURE-B')

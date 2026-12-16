@@ -891,7 +891,7 @@ def update_featured_order(conn, public_code, payload):
     conn.execute("""UPDATE app.properties p SET featured_position=ordered.position
         FROM unnest(%s::text[]) WITH ORDINALITY AS ordered(code,position)
         WHERE p.public_code=ordered.code AND p.featured_at IS NOT NULL""",(codes,))
-    return {'featured_at':by_code[public_code]['featured_at']}
+    return {'featured_at':by_code[public_code]['featured_at'],'position':payload.position}
 
 
 @admin.put('/properties/{public_code}/featured')

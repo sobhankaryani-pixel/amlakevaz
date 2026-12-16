@@ -112,9 +112,12 @@ export default function App(){
  async function setFeatured(publicCode:string,enabled:boolean,position?:number){
   setBusy(true);setError('');setSaved('');
   try{
-   await request(`/api/admin/properties/${encodeURIComponent(publicCode)}/featured`,{
+   const result=await request(`/api/admin/properties/${encodeURIComponent(publicCode)}/featured`,{
     method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({enabled,position}),
    });
+   if(position!==undefined&&result.position!==position){
+    throw Error('نسخهٔ بک‌اند روی سرور هنوز تغییر ترتیب آگهی‌های ویژه را پشتیبانی نمی‌کند.');
+   }
    setFeaturedEdit(null);
    setListRetry(value=>value+1);
   }catch(error){setError(error instanceof Error?error.message:'تغییر وضعیت ویژه انجام نشد.')}
@@ -152,6 +155,9 @@ export default function App(){
    setListTotal(d.total);
    if(listOffset>0&&listOffset>=d.total){setListOffset(Math.max(0,Math.ceil(d.total/listLimit)-1)*listLimit);return}
    setItems(d.items||[]);
+   if(listOrder.sort==='featured'&&d.items?.some((item:object)=>!('featured_rank' in item))){
+    setError('برای شماره‌گذاری املاک ویژه، نسخهٔ جدید بک‌اند باید روی سرور منتشر شود.');
+   }
   }).catch(e=>{if(live)setError(e.message)}).finally(()=>{if(live)setListLoading(false)});
   return()=>{live=false;controller.abort()};
  },[token,section,listOffset,listCode,listRetry,listOrder]);
