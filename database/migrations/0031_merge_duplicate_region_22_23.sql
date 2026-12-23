@@ -12,8 +12,8 @@ BEGIN
     IF r22.id IS NULL OR r23.id IS NULL THEN
         RAISE EXCEPTION 'Expected both R-22 and R-23 to exist; no region codes were changed';
     END IF;
-    IF lower(regexp_replace(trim(r22.name), '\s+', ' ', 'g')) <>
-       lower(regexp_replace(trim(r23.name), '\s+', ' ', 'g')) THEN
+    IF regexp_replace(lower(trim(r22.name)), '[[:space:]]+', '', 'g') <>
+       regexp_replace(lower(trim(r23.name)), '[[:space:]]+', '', 'g') THEN
         RAISE EXCEPTION 'R-22 and R-23 names differ (%, %); refusing an unsafe merge', r22.name, r23.name;
     END IF;
 END $$;
