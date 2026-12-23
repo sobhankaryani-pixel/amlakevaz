@@ -38,7 +38,7 @@ export function Graph({name,points,color,unit,loading,selector,caption,months,en
  </article>
 }
 export default function PriceDashboard({compact=false,onViewDetails}:{compact?:boolean;onViewDetails?:()=>void}){
- const [usage,setUsage]=useState<'land_residential'|'land_commercial'>('land_residential'),[homeType,setHomeType]=useState('building'),[mehrType,setMehrType]=useState('mehr_average'),[months,setMonths]=useState<MarketWindow>(6);
+ const [usage,setUsage]=useState<'land_residential'|'land_commercial'>('land_residential'),[homeType,setHomeType]=useState('building'),[mehrType,setMehrType]=useState('mehr_average'),[months,setMonths]=useState<MarketWindow>(3);
  const [retry,setRetry]=useState(0);
  const [result,setResult]=useState<Result|null>(null),[error,setError]=useState(''),[loading,setLoading]=useState(true);
  useEffect(()=>{let live=true;setError('');setLoading(true);getPriceSeries('all').then(data=>{if(live)setResult(data)}).catch(e=>{if(live)setError(e instanceof Error&&e.message?e.message:'دریافت نمودارهای قیمت انجام نشد.')}).finally(()=>{if(live)setLoading(false)});return()=>{live=false}},[retry]);
