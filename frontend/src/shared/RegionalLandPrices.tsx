@@ -22,7 +22,7 @@ function Table({title,rows,commercial=false,total=false,latest}:{latest?:string;
   return b.growth-a.growth;
  });
  return <table aria-label={title}><caption>{title}<small>{total?'تومان برای کل واحد':'تومان برای هر متر مربع'}</small></caption>
- <thead><tr><th scope="col">منطقه</th><th scope="col">قیمت</th><th scope="col" aria-sort="descending">رشد سه‌ماهه ↓</th></tr></thead>
+ <thead><tr><th scope="col">منطقه</th><th scope="col">قیمت</th><th scope="col" aria-sort="descending">رشد سه‌ماهه ↑</th></tr></thead>
  <tbody>{ranked.map(({slug,name,period,value_toman,growth})=><tr key={slug}>
   <th scope="row">{!commercial&&slug.startsWith('R-')&&value_toman?<a href={'/areas/'+encodeURIComponent(slug)}>{name}</a>:name}{commercial&&<span className="ev-trade">تجاری</span>}</th>
   <td title={period||''}>{value_toman?fmt(Number(value_toman)):'ثبت نشده'}{period&&period!==latest&&<small style={{display:'block'}} dir="ltr">{period}</small>}</td>
@@ -46,8 +46,8 @@ export default function RegionalLandPrices(){
   <div className="ev-price-list" dir="rtl">
    <Table latest={latest} title="زمین مسکونی" rows={land('زمین مسکونی')}/>
    <div><Table latest={latest} title="زمین تجاری" commercial rows={land('زمین تجاری')}/>
-   <Table latest={latest} title="زیربنا" rows={homes.slice(0,2)}/>
-   <Table latest={latest} title="مسکن مهر" total rows={homes.slice(2)}/></div>
+   <Table latest={latest} title="مسکن مهر" total rows={homes.slice(2)}/>
+   <Table latest={latest} title="زیربنا" rows={homes.slice(0,2)}/></div>
   </div>}
   <p>رشد سه‌ماهه، تغییر قیمت آخرین ماه هر ردیف نسبت به دو ماه قبل است. خط تیره یعنی دادهٔ کافی وجود ندارد.</p>
  </section>;

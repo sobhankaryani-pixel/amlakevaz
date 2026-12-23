@@ -18,15 +18,17 @@ test('calendar ranges, endpoint change, real selector updates and total Mehr uni
   assert.equal(document.querySelector('[aria-label="منطقهٔ زمین"]'),null);assert.equal(windowChange(windowPoints(data,1,'1405/07')).label,'+۴٫۸٪');
   assert.equal(windowPoints([data[0],data[12]],6,'1405/07').length,1,'do not use out-of-window baseline or fabricate missing months');assert.equal(windowChange([data[12]]).label,'—');assert.equal(latestPeriod({a:[...data,{period:'invalid',value_toman:500,count:null}]}),'1405/07');
   instance=createRoot(document.querySelector('#root'));await act(async()=>instance.render(h(Dashboard,{compact:true})));for(let i=0;i<5&&!document.querySelector('.market-value');i++)await act(async()=>{await new Promise(r=>setTimeout(r,10))});
-  const cards=()=>document.querySelectorAll('.market-card');assert.equal(cards().length,3);assert.equal(cards()[0].querySelectorAll('circle').length,3);assert.equal(document.querySelector('.market-ranges button[aria-pressed=true]').textContent,'۳ ماهه');assert.equal(document.querySelectorAll('.market-ranges button').length,3);assert.match(cards()[2].querySelector('.market-value').textContent,/۲۲۰٬۰۰۰٬۰۰۰.*قیمت کل به تومان/);
-  assert.deepEqual([...document.querySelectorAll('.market-card select')].map(s=>[...s.options].map(o=>o.text)),[['زمین مسکونی','زمین تجاری'],['زیربنا ویلایی','زیربنا آپارتمان'],['مسکن مهر طبقه پایین','مسکن مهر طبقه بالا']]);
+  const cards=()=>document.querySelectorAll('.market-card');assert.equal(cards().length,3);assert.equal(cards()[0].querySelectorAll('circle').length,3);assert.equal(document.querySelector('.market-ranges button[aria-pressed=true]').textContent,'۳ ماهه');assert.equal(document.querySelectorAll('.market-ranges button').length,3);assert.match(cards()[1].querySelector('.market-value').textContent,/۲۲۰٬۰۰۰٬۰۰۰.*قیمت کل به تومان/);
+  assert.deepEqual([...document.querySelectorAll('.market-card select')].map(s=>[...s.options].map(o=>o.text)),[['زمین مسکونی','زمین تجاری'],['مسکن مهر طبقه پایین','مسکن مهر طبقه بالا'],['زیربنا ویلایی','زیربنا آپارتمان']]);
   const list=document.querySelector('.regional-prices');
+  assert.deepEqual([...list.querySelectorAll('table')].map(t=>t.getAttribute('aria-label')),['زمین مسکونی','زمین تجاری','مسکن مهر','زیربنا']);
+  assert.deepEqual([...list.querySelectorAll('thead th:last-child')].map(th=>th.textContent),Array(4).fill('رشد سه‌ماهه ↑'));
   const names=i=>[...list.querySelectorAll('tbody')[i].rows].map(row=>row.cells[0].textContent);
   assert.deepEqual(names(0),[4,3,2,1,0].map(i=>'محله '+i));
   assert.deepEqual(names(1),['بلوار 1تجاری','بلوار 0تجاری']);
   await act(async()=>[...document.querySelectorAll('.market-ranges button')].find(b=>b.textContent==='۱ ماهه').click());assert.equal(cards()[0].querySelectorAll('circle').length,2);assert.match(cards()[0].querySelector('.market-change').textContent,/۴٫۸/);
   await act(async()=>{const s=document.querySelector('[aria-label="نوع زمین"]');s.value='land_commercial';s.dispatchEvent(new Event('change',{bubbles:true}))});assert.match(cards()[0].querySelector('.market-value').textContent,/۴۴۰/);
   assert.equal(document.querySelector('.regional-prices'),list);
-  await act(async()=>{const s=document.querySelector('[aria-label="نوع مسکن مهر"]');s.value='mehr_upper';s.dispatchEvent(new Event('change',{bubbles:true}))});assert.match(cards()[2].textContent,/قیمتی ثبت نشده/);assert.equal(cards()[2].querySelector('.market-value'),null);
+  await act(async()=>{const s=document.querySelector('[aria-label="نوع مسکن مهر"]');s.value='mehr_upper';s.dispatchEvent(new Event('change',{bubbles:true}))});assert.match(cards()[1].textContent,/قیمتی ثبت نشده/);assert.equal(cards()[1].querySelector('.market-value'),null);
  }finally{if(instance)await(await import('react')).act(async()=>instance.unmount());dom?.window.close();for(const[k,v]of saved){if(v)Object.defineProperty(globalThis,k,v);else delete globalThis[k]}await rm(folder,{recursive:true,force:true})}
 });
