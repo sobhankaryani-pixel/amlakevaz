@@ -1,9 +1,25 @@
-import {useEffect,useState} from 'react';
+import {formatReport} from './reportFormat';
+import './reportFormat.css';
+import {useEffect,useState,useRef} from 'react';
 import {API} from '../api';
 import {fetchWithTimeout} from './http';
 import SectionBanner from './SectionBanner';
 
 type Report={period:string;title:string;body:string};
+function ReportBody({body,title}:{body:string;title:string}){
+ const ref=useRef<HTMLDivElement>(null);
+ useEffect(()=>{
+  const content=formatReport(body);
+  const heading=content.firstElementChild;
+  if(heading?.tagName==='H1'&&heading.textContent?.trim()===title.trim())heading.remove();
+  for(const node of content.querySelectorAll('h1,h2')){
+   const h=document.createElement('h3');
+   h.append(...Array.from(node.childNodes));node.replaceWith(h);
+  }
+  ref.current?.replaceChildren(...Array.from(content.childNodes));
+ },[body,title]);
+ return <div className="ev-report" ref={ref} dir="rtl"/>;
+}
 export default function Reports(){
  const [reports,set]=useState<Report[]>([]), [error,fail]=useState(false),[retry,refresh]=useState(0);
  useEffect(()=>{
@@ -15,11 +31,9 @@ export default function Reports(){
   return ()=>controller.abort();
  },[retry]);
  if(error)return <button onClick={()=>refresh(retry+1)}>دریافت دوبارهٔ گزارش‌ها</button>;
- return <section aria-label="گزارش‌های تحلیلی">{reports.map(({period,title,body},i)=>{
-  const content=<div style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere',lineHeight:2.2,maxWidth:800,margin:'20px auto',textAlign:'right'}}>
-   {body.split(/(\*\*[^*]+\*\*)/g).map((part,k)=>k%2?<strong key={k}>{part.slice(2,-2)}</strong>:part)}
-  </div>;
+ return <section className="ev-analysis" aria-label="گزارش‌های تحلیلی">{reports.map(({period,title,body},i)=>{
+  const content=<ReportBody body={body} title={title}/>;
   return i?<details key={period} className="market-method-details"><summary>{title} · {period}</summary>{content}</details>:
-   <article key={period}><SectionBanner label={'آخرین گزارش • '+period} title={title}/>{content}</article>
+   <article key={period}><SectionBanner label={'گزارش تحلیلی • '+period} title={title}/>{content}</article>
  })}</section>
 }

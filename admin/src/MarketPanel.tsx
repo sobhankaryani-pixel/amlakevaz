@@ -1,3 +1,5 @@
+import {formatReport,readText,pastedText} from '../../frontend/src/shared/reportFormat';
+import '../../frontend/src/shared/reportFormat.css';
 import {useEffect,useRef,useState} from 'react';
 import {analyze,column,fa,key,months,period,titles,type Data} from './marketAnalysis';
 import MoneyInput from './MoneyInput';
@@ -74,24 +76,6 @@ function Sheet({data,request,update}:{data:Data;request:RequestFn;update:(d:Data
  </>
 }
 
-function readText(root:HTMLElement){
- let text='';
- function walk(node:Node,bold=false){
-  if(node.nodeType===3){
-   const value=node.textContent||'';
-   text+=bold&&value.trim()?'**'+value+'**':value;
-   return;
-  }
-  if(!(node instanceof HTMLElement))return;
-  if(node.tagName==='BR'){text+='\n';return}
-  const block=/^(DIV|P|LI)$/.test(node.tagName);
-  if(block&&text&&!text.endsWith('\n'))text+='\n';
-  node.childNodes.forEach(n=>walk(n,bold||/^(B|STRONG)$/.test(node.tagName)||node.style.fontWeight==='bold'));
-  if(block&&!text.endsWith('\n'))text+='\n';
- }
- root.childNodes.forEach(n=>walk(n));
- return text.trim();
-}
 function Editor({data,request}:{data:Data;request:RequestFn}){
  const [p,setP]=useState(latest(data)<'1405/09'?'1405/09':latest(data)),[title,setTitle]=useState(heading(p)),[output,generate]=useState('');
  const [reports,setReports]=useState<Report[]>([]),[busy,lock]=useState(true),[msg,notify]=useState(''),[ready,setReady]=useState(false);
@@ -101,11 +85,7 @@ function Editor({data,request}:{data:Data;request:RequestFn}){
   const report=items.find(r=>r.period===next);
   setP(next);setTitle(report?.title||heading(next));generate('');notify('');
   const el=editor.current!;
-  el.replaceChildren();
-  (report?.body||'').split(/(\*\*[^*]+\*\*)/g).forEach((part,i)=>{
-   if(i%2){const b=document.createElement('strong');b.textContent=part.slice(2,-2);el.append(b)}
-   else el.append(document.createTextNode(part));
-  });
+  el.replaceChildren(...Array.from(formatReport(report?.body||'').childNodes));
  }
  useEffect(()=>{
   let live=true;
@@ -115,12 +95,31 @@ function Editor({data,request}:{data:Data;request:RequestFn}){
  },[]);
  function change(next:string){
   const current=reports.find(r=>r.period===p);
-  if((title!==(current?.title||heading(p))||readText(editor.current!)!==(current?.body||''))&&!confirm('تغییرات منتشرنشده کنار گذاشته شود؟'))return;
+  if((title!==(current?.title||heading(p))||readText(editor.current!)!==readText(formatReport(current?.body||'')))&&!confirm('تغییرات منتشرنشده کنار گذاشته شود؟'))return;
   load(next,reports);
  }
  function insert(value:string){
   editor.current?.focus();
   document.execCommand('insertText',false,value);
+ }
+ function paste(e:React.ClipboardEvent<HTMLDivElement>){
+  e.preventDefault();
+  const text=pastedText(e.clipboardData.getData('text/plain'),e.clipboardData.getData('text/html'));
+  if(!text)return;
+  const fragment=formatReport(text);
+  const el=e.currentTarget;
+  const selection=window.getSelection();
+  if(!el.textContent?.trim()||(selection&&!selection.isCollapsed&&selection.toString().replace(/\s/g,'')===el.textContent.replace(/\s/g,''))){
+   el.replaceChildren(...Array.from(fragment.childNodes));
+   selection?.selectAllChildren(el);
+   selection?.collapseToEnd();
+   return;
+  }
+  const first=fragment.firstElementChild;
+  const single=fragment.childElementCount===1&&first?.tagName==='P';
+  // Only formatter-created tags and escaped text ever reach the editable surface.
+  if(document.queryCommandState('bold'))document.execCommand('bold');
+  document.execCommand('insertHTML',false,single?first!.innerHTML:fragment.innerHTML);
  }
  async function publish(){
   const body=readText(editor.current!);
@@ -154,8 +153,8 @@ function Editor({data,request}:{data:Data;request:RequestFn}){
    <button disabled={!ready||busy} onMouseDown={e=>e.preventDefault()} onClick={()=>{editor.current?.focus();document.execCommand('bold')}}><strong>ضخیم B</strong></button>
    {['📈','📉','📊','🔹','✅','⚠️','🏡','📌'].map(x=><button disabled={!ready||busy} key={x} onMouseDown={e=>e.preventDefault()} onClick={()=>insert(x)}>{x}</button>)}
   </div>
-  <div ref={editor} className="ev-text" role="textbox" aria-label="متن گزارش" aria-multiline contentEditable={ready&&!busy}
-   onPaste={e=>{e.preventDefault();insert(e.clipboardData.getData('text/plain'))}} onDrop={e=>e.preventDefault()}/>
+  <div ref={editor} className="ev-text ev-report" dir="rtl" role="textbox" aria-label="متن گزارش" aria-multiline contentEditable={ready&&!busy}
+   onPaste={paste} onDrop={e=>e.preventDefault()}/>
   <button className="ev-save" disabled={busy||!ready} onClick={publish}>{reports.some(r=>r.period===p)?'به‌روزرسانی گزارش منتشرشده':'انتشار در صفحهٔ شاخص قیمت'}</button>
  </>
 }

@@ -168,6 +168,19 @@ def create_public_contact_subscription(payload: PublicContactSubscriptionIn, req
     return {'message': 'درخواست شما ثبت شد. از همراهی شما سپاسگزاریم.'}
 
 
+@public.get('/region-counts')
+def public_region_counts():
+    # Match the public search criteria without its pagination.
+    sql = """SELECT r.slug, r.name, count(active.region_key) AS total
+             FROM app.regions r
+             LEFT JOIN (""" + PUBLIC_SELECT + """) active ON active.region_key=r.slug
+             WHERE r.is_public AND r.slug LIKE 'R-%'
+             GROUP BY r.slug, r.name""" + market.ORDER
+    with pool.connection() as conn:
+        rows = conn.execute(sql).fetchall()
+    return {'items': [dict(row) for row in rows]}
+
+
 @public.get('/submission-regions')
 def public_submission_regions():
     with pool.connection() as conn:

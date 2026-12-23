@@ -1,0 +1,5 @@
+.site .areas-grid.ev-areas button{justify-content:space-between;align-items:center;min-width:0}
+.site .areas-grid.ev-areas button strong{overflow-wrap:anywhere;line-height:1.75;color:#fff}
+.site .areas-grid.ev-areas button small{display:inline-block;border-radius:20px;white-space:nowrap;line-height:1.8;background:#e1fff6;color:#075849!important;padding:2px 9px;font-weight:700;font-size:12px}
+.site .areas-grid.ev-areas button small[data-empty=true]{background:#e8eef6;color:#48576a!important}
+@media(max-width:600px){.site.mobile-site .areas-grid.ev-areas button{flex-direction:column;justify-content:center;text-align:center;gap:6px}.site.mobile-site .areas-grid.ev-areas button small{margin:0}}
