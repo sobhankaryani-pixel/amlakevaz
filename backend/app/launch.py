@@ -265,7 +265,7 @@ def sitemap_data():
           WHERE p.status='آگهی فروش' AND to_jsonb(p)->>'deleted_at' IS NULL AND l.status='published' AND l.is_public=true ORDER BY p.public_code""").fetchall()
         regions = conn.execute("""
             SELECT r.slug FROM app.regions r
-            WHERE r.is_public AND left(r.slug, 2) = 'R-'
+            WHERE r.is_public AND r.slug ~ '^R-(0[1-9]|1[0-7]|2[1-6])$'
               AND EXISTS (SELECT 1 FROM app.monthly_price_estimates e
                           WHERE e.region_key = r.slug AND e.segment = 'land_residential' AND e.value_toman > 0)
               AND EXISTS (SELECT 1 FROM app.properties p JOIN app.market_records m ON m.property_id = p.id
@@ -278,12 +278,12 @@ def sitemap_data():
 
 def regional_market(slug):
     with pool.connection() as conn:
-        region = conn.execute("SELECT name FROM app.regions WHERE is_public AND slug = %s", (slug,)).fetchone()
+        region = conn.execute("SELECT name FROM app.regions WHERE is_public AND slug = %s AND slug ~ '^R-(0[1-9]|1[0-7]|2[1-6])$'", (slug,)).fetchone()
         if region is None:
             return None
         prices = conn.execute("""
             SELECT period, value_toman, updated_at FROM app.monthly_price_estimates
-            WHERE region_key = %s AND segment = 'land_residential' AND value_toman > 0
+            WHERE period >= '1405/06' AND region_key = %s AND segment = 'land_residential' AND value_toman > 0
             ORDER BY period DESC LIMIT 12
         """, (slug,)).fetchall()
     listings = public_page('region_key = %s', (slug,), 0, 24)

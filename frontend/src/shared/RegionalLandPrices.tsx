@@ -24,7 +24,7 @@ export function rankRegionalPrices(items:Estimate[]){
   const points=latest&&baseline?[baseline,latest].map(item=>({period:item.period!,value_toman:Number(item.value_toman),count:null})):[];
   const growth=baseline?(Number(latest.value_toman)/Number(baseline.value_toman)-1)*100:null;
   return {name:estimates[0].name,slug:estimates[0].slug,latest,growth,change:windowChange(points)};
- }).sort((a,b)=>(b.growth??-Infinity)-(a.growth??-Infinity)||a.name.localeCompare(b.name,'fa'));
+ }).sort((a,b)=>a.slug.localeCompare(b.slug,'en',{numeric:true}));
 }
 
 export default function RegionalLandPrices({segment}:{segment:Segment}){
@@ -52,7 +52,7 @@ export default function RegionalLandPrices({segment}:{segment:Segment}){
    :!items?<p role="status">در حال دریافت قیمت مناطق…</p>
    :!rows.length?<p>هنوز منطقه‌ای برای نمایش ثبت نشده است.</p>
    :<div className="regional-price-tables">{groups.map((group,index)=><table key={index} aria-label={`قیمت مناطق، بخش ${index+1}`}>
-    <thead><tr><th scope="col">منطقه</th><th scope="col">قیمت هر متر مربع</th><th scope="col" aria-sort="descending">رشد سه‌ماهه ↓</th></tr></thead>
+    <thead><tr><th scope="col">منطقه</th><th scope="col">قیمت هر متر مربع</th><th scope="col">رشد سه‌ماهه</th></tr></thead>
     <tbody>{group.map(({slug,name,latest,change})=><tr key={slug}>
      <th scope="row">{segment==='land_residential'&&latest?<a href={'/areas/'+encodeURIComponent(slug)}>{name}</a>:name}</th>
      <td>{latest?<><strong>{format(Number(latest.value_toman))}</strong> <small>تومان</small><time dir="ltr">{latest.period}</time></>:<small>ثبت نشده</small>}</td>

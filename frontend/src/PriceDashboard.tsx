@@ -1,3 +1,4 @@
+import Reports from './shared/Reports';
 import RegionalLandPrices from './shared/RegionalLandPrices';
 import {useEffect,useState,type ReactNode} from 'react';
 import {validPoints,type Point} from './shared/marketData';
@@ -5,9 +6,11 @@ import {getPriceSeries,type PriceSeriesResult as Result} from './shared/priceSer
 import {MARKET_WINDOWS,latestPeriod,windowPoints,windowChange,pointMonth,type MarketWindow} from './shared/marketWindow';
 import './shared/marketCompact.css';
 const fmt=(value:number)=>Math.round(value).toLocaleString('fa-IR');
-export function Graph({name,points,color,unit,loading,selector,caption}:{name:string;points:Point[];color:string;unit:string;loading:boolean;selector?:ReactNode;caption?:string}){
+export function Graph({name,points,color,unit,loading,selector,caption,months,end}:{name:string;points:Point[];color:string;unit:string;loading:boolean;selector?:ReactNode;caption?:string;months?:MarketWindow;end?:string}){
  const [selectedPeriod,setSelectedPeriod]=useState<string>();
- const data=validPoints(points),change=windowChange(data),latest=data.at(-1);
+ const data=validPoints(points),latest=data.at(-1);
+ const complete=!months||!end||(latest?.period===end&&pointMonth(end)-pointMonth(data[0].period)===Math.max(1,months-1));
+ const change=windowChange(complete?data:[]);
  const values=data.map(p=>Number(p.value_toman));
  const low=Math.min(...values),high=Math.max(...values),range=high-low;
  const pad=range>0?range*.18:Math.max((high||1)*.05,1);
@@ -35,28 +38,26 @@ export function Graph({name,points,color,unit,loading,selector,caption}:{name:st
  </article>
 }
 export default function PriceDashboard({compact=false,onViewDetails}:{compact?:boolean;onViewDetails?:()=>void}){
- const [region,setRegion]=useState(''),[usage,setUsage]=useState<'land_residential'|'land_commercial'>('land_residential'),[homeType,setHomeType]=useState('house_new'),[mehrType,setMehrType]=useState('mehr_upper'),[months,setMonths]=useState<MarketWindow>(6);
+ const [usage,setUsage]=useState<'land_residential'|'land_commercial'>('land_residential'),[homeType,setHomeType]=useState('building'),[mehrType,setMehrType]=useState('mehr_average'),[months,setMonths]=useState<MarketWindow>(6);
  const [retry,setRetry]=useState(0);
  const [result,setResult]=useState<Result|null>(null),[error,setError]=useState(''),[loading,setLoading]=useState(true);
- useEffect(()=>{let live=true;setError('');setLoading(true);Promise.all([getPriceSeries(region||'all'),getPriceSeries('all')]).then(([land,overall])=>{if(live){const regionList=land.regions?.length?land.regions:(overall.regions||[]);setResult({regions:regionList,series:{...overall.series,land_residential:land.series?.land_residential||[],land_commercial:land.series?.land_commercial||[]}});if(!region&&regionList.length){const preferred=regionList.find(r=>/ابتدای\s*بردسپی|بردسپی/.test(`${r.name} ${r.slug}`))||regionList[0];setRegion(preferred.slug)}}}).catch(e=>{if(live)setError(e instanceof Error&&e.message?e.message:'دریافت نمودارهای قیمت انجام نشد.')}).finally(()=>{if(live)setLoading(false)});return()=>{live=false}},[region,retry]);
- const regions=result?.regions||[],end=latestPeriod(result?.series||{});
+ useEffect(()=>{let live=true;setError('');setLoading(true);getPriceSeries('all').then(data=>{if(live)setResult(data)}).catch(e=>{if(live)setError(e instanceof Error&&e.message?e.message:'دریافت نمودارهای قیمت انجام نشد.')}).finally(()=>{if(live)setLoading(false)});return()=>{live=false}},[retry]);
+ const end=latestPeriod(result?.series||{});
  const selected=(segment:string)=>windowPoints(result?.series[segment]||[],months,end);
  const dates=Object.values(result?.series||{}).flat().map(p=>p.updated_at).filter((x):x is string=>Boolean(x)&&Number.isFinite(Date.parse(x!))).sort((a,b)=>Date.parse(a)-Date.parse(b));
  const updated=dates.at(-1);
  return <div className={`price-dashboard market-dashboard market-refined ${compact?'market-compact':''}`} dir="rtl">
  {!compact&&<div className="price-intro"><h2>روند قیمت ملک در اوز</h2></div>}
  <aside className="market-price-warning" aria-label="توجه دربارهٔ قیمت‌ها"><span className="market-price-warning-icon" aria-hidden="true">⚠</span><p><strong>توجه:</strong> قیمت‌ها برآوردی از معاملات و اعلام فروشندگان است؛ املاک خودمونی مسئولیتی در قبال آن‌ها ندارد و مسئولیت خریدوفروش با طرفین معامله می‌باشد!</p></aside>
- <p className="market-scope-note">ساختمان و مسکن مهر: کل اوز</p><div className="market-shared-controls"><label className="market-region"><span>منطقهٔ زمین</span><span className="market-chart-picker market-region-picker">
- <span aria-hidden="true"><b>{regions.find(r=>r.slug===region)?.name||'کل اوز'}</b><i className="market-region-arrow"/></span>
- <select aria-label="منطقهٔ زمین" value={region||'all'} onChange={e=>setRegion(e.target.value)}><option value="all">کل اوز</option>{regions.map(r=><option key={r.slug} value={r.slug}>{r.name}</option>)}</select>
- </span></label><div className="market-ranges" role="group" aria-label="بازهٔ نمودارها">{MARKET_WINDOWS.map(value=><button type="button" key={value} aria-pressed={months===value} onClick={()=>setMonths(value)}>{value===12?'یک ساله':`${fmt(value)} ماهه`}</button>)}</div></div>
+ <p className="market-scope-note">میانگین ماهانهٔ قیمت‌های ثبت‌شده در اوز</p><div className="market-shared-controls"><div className="market-ranges" role="group" aria-label="بازهٔ نمودارها">{MARKET_WINDOWS.map(value=><button type="button" key={value} aria-pressed={months===value} onClick={()=>setMonths(value)}>{`${fmt(value)} ماهه`}</button>)}</div></div>
  {error?<div role="alert" className="market-empty"><p>{error}</p><button onClick={()=>setRetry(v=>v+1)}>تلاش مجدد</button></div>:<div className="market-grid">
- <Graph key={`${region}:${usage}:${months}`} name={usage==='land_residential'?'زمین مسکونی':'زمین تجاری'} selector={<select aria-label="نوع زمین" value={usage} onChange={e=>setUsage(e.target.value==='land_commercial'?'land_commercial':'land_residential')}><option value="land_residential">زمین مسکونی</option><option value="land_commercial">زمین تجاری</option></select>} caption={regions.find(r=>r.slug===region)?.name||'کل اوز'} points={selected(usage)} color="#2477ed" unit="قیمت هر متر به تومان" loading={loading}/>
- <Graph key={`${homeType}:${months}`} name={homeType==='house_new'?'ویلایی نوساز':'آپارتمان'} selector={<select aria-label="نوع ساختمان" value={homeType} onChange={e=>setHomeType(e.target.value)}><option value="house_new">ویلایی نوساز</option><option value="apartment">آپارتمان</option></select>} points={selected(homeType)} color="#109f90" unit="قیمت هر متر به تومان" loading={loading}/>
- <Graph key={`${mehrType}:${months}`} name={mehrType==='mehr_upper'?'مسکن مهر · طبقهٔ بالا':mehrType==='mehr_lower'?'مسکن مهر · طبقهٔ پایین':'مسکن مهر · بدون تفکیک'} selector={<select aria-label="نوع مسکن مهر" value={mehrType} onChange={e=>setMehrType(e.target.value)}><option value="mehr_upper">مسکن مهر · طبقهٔ بالا</option><option value="mehr_lower">مسکن مهر · طبقهٔ پایین</option>{(result?.series.mehr||[]).length>0&&<option value="mehr">مسکن مهر · بدون تفکیک</option>}</select>} points={selected(mehrType)} color="#7862dc" unit="قیمت کل به تومان" loading={loading}/>
+ <Graph months={months} end={end} key={`${usage}:${months}`} name={usage==='land_residential'?'زمین مسکونی':'زمین تجاری'} selector={<select aria-label="نوع زمین" value={usage} onChange={e=>setUsage(e.target.value==='land_commercial'?'land_commercial':'land_residential')}><option value="land_residential">زمین مسکونی</option><option value="land_commercial">زمین تجاری</option></select>} caption="میانگین قیمت" points={selected(usage)} color="#2477ed" unit="قیمت هر متر به تومان" loading={loading}/>
+ <Graph months={months} end={end} key={`${homeType}:${months}`} name={homeType==='building'?'ویلایی و آپارتمان':homeType==='house_new'?'ویلایی نوساز':'آپارتمان'} selector={<select aria-label="نوع ساختمان" value={homeType} onChange={e=>setHomeType(e.target.value)}><option value="building">ویلایی و آپارتمان</option><option value="house_new">ویلایی نوساز</option><option value="apartment">آپارتمان</option></select>} caption="میانگین قیمت" points={selected(homeType)} color="#109f90" unit="قیمت هر متر به تومان" loading={loading}/>
+ <Graph months={months} end={end} key={`${mehrType}:${months}`} name={mehrType==='mehr_average'?'مسکن مهر':mehrType==='mehr_upper'?'مسکن مهر · طبقهٔ بالا':mehrType==='mehr_lower'?'مسکن مهر · طبقهٔ پایین':'مسکن مهر · بدون تفکیک'} selector={<select aria-label="نوع مسکن مهر" value={mehrType} onChange={e=>setMehrType(e.target.value)}><option value="mehr_average">مسکن مهر</option><option value="mehr_upper">مسکن مهر · طبقهٔ بالا</option><option value="mehr_lower">مسکن مهر · طبقهٔ پایین</option>{(result?.series.mehr||[]).length>0&&<option value="mehr">مسکن مهر · بدون تفکیک</option>}</select>} caption="میانگین قیمت" points={selected(mehrType)} color="#7862dc" unit="قیمت کل به تومان" loading={loading}/>
  </div>}
  <RegionalLandPrices key={usage} segment={usage}/>
  <div className="market-shared-footer"><small>{updated?`به‌روزرسانی: ${new Date(updated).toLocaleDateString('fa-IR-u-ca-persian',{timeZone:'Asia/Tehran'})}`:end?`آخرین ماه ثبت‌شده: ${end}`:''}</small>{compact&&onViewDetails&&<button type="button" className="link-button" onClick={onViewDetails}>مشاهده تحلیل کامل</button>}</div>
- <details className="market-method-details"><summary>داده‌ها و روش محاسبه</summary><p>بازه‌ها به آخرین ماه ثبت‌شده ختم می‌شوند. درصد تغییر از نخستین تا آخرین قیمتِ موجود در بازه محاسبه می‌شود و حداقل دو ماه داده لازم دارد. ماه‌های بدون داده تخمین زده نمی‌شوند. قیمت زمین و ساختمان برای هر متر مربع و مسکن مهر برای کل واحد است؛ منطقه فقط نمودار زمین را تغییر می‌دهد.</p>{!loading&&!error&&[[usage,usage==='land_residential'?'زمین مسکونی':'زمین تجاری'],[homeType,homeType==='house_new'?'ویلایی نوساز':'آپارتمان'],[mehrType,'مسکن مهر']].map(([key,label])=><table key={key} className="market-data-table"><caption>{label}</caption><thead><tr><th>ماه</th><th>{key.startsWith('mehr')?'قیمت کل به تومان':'قیمت هر متر به تومان'}</th></tr></thead><tbody>{selected(key).map(p=><tr key={p.period}><td>{p.period}</td><td>{fmt(Number(p.value_toman))}</td></tr>)}</tbody></table>)}</details>
+ <details className="market-method-details"><summary>داده‌ها و روش محاسبه</summary><p>بازه‌ها به آخرین ماه ثبت‌شده ختم می‌شوند. درصد تغییر فقط با داشتن قیمت در هر دو سر بازه محاسبه می‌شود. ماه‌های بدون داده تخمین زده نمی‌شوند. قیمت زمین و ساختمان برای هر متر مربع و مسکن مهر برای کل واحد است؛ در هر ماه میانگین سادهٔ قیمت‌های موجود محاسبه می‌شود. خانه‌های خالی صفر محسوب نمی‌شوند. تغییر پوشش مناطق ممکن است میانگین را تغییر دهد. بازهٔ یک‌ماهه با ماه قبل مقایسه می‌شود.</p>{!loading&&!error&&[[usage,usage==='land_residential'?'زمین مسکونی':'زمین تجاری'],[homeType,homeType==='building'?'ویلایی و آپارتمان':homeType==='house_new'?'ویلایی نوساز':'آپارتمان'],[mehrType,'مسکن مهر']].map(([key,label])=><table key={key} className="market-data-table"><caption>{label}</caption><thead><tr><th>ماه</th><th>{key.startsWith('mehr')?'قیمت کل به تومان':'قیمت هر متر به تومان'}</th></tr></thead><tbody>{selected(key).map(p=><tr key={p.period}><td>{p.period}</td><td>{fmt(Number(p.value_toman))}</td></tr>)}</tbody></table>)}</details>
+ {!compact&&<Reports/>}
  </div>
 }

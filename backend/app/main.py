@@ -20,7 +20,7 @@ from .media_cleanup import media_cleanup
 from .property_codes import property_codes,allocate_code,creation_code,finish_reservation
 from uuid import UUID
 from psycopg.errors import CheckViolation, UndefinedColumn
-from .price_series import SEGMENTS
+from . import market
 from .seller_auth import seller,require_seller,normalize_phone
 from .crm import crm
 from .agency import router as agency_router,configure as configure_agency
@@ -171,7 +171,7 @@ def create_public_contact_subscription(payload: PublicContactSubscriptionIn, req
 @public.get('/submission-regions')
 def public_submission_regions():
     with pool.connection() as conn:
-        rows = conn.execute("SELECT slug,name FROM app.regions WHERE is_public=true AND slug LIKE 'R-%' ORDER BY slug").fetchall()
+        rows = conn.execute("SELECT slug,name FROM app.regions WHERE is_public=true AND slug LIKE 'R-%'" + market.ORDER).fetchall()
     return {'items':[dict(r) for r in rows]}
 
 @seller.post('/property-submissions', status_code=201)
@@ -345,42 +345,36 @@ def logout_admin(user=Depends(require_roles('owner','admin','data_entry','analys
 @public.get("/indices")
 def public_indices(): return {"items": [], "message": "Published indices will appear here."}
 
-LAND_PRICE_REGION = """translate(name, 'يك ‌', 'یک') NOT IN ('برزگو','چدرو','چدور','متفرقه')"""
+
 
 
 @public.get("/price-series")
-def public_price_series(region: str = "all"):
-    # One published index: the owner's monthly declared price only.
-    # Old clients may still send ?source=sales; it is ignored, never used.
-    if len(region) > 30:
-        raise HTTPException(422, "فیلتر نامعتبر است")
+def public_price_series():
     with pool.connection() as conn:
-        regions = conn.execute("SELECT name,slug FROM app.regions WHERE is_public=true AND slug LIKE 'R-%' AND "+LAND_PRICE_REGION+" ORDER BY slug").fetchall()
-        if region != 'all' and region not in {r['slug'] for r in regions}:
-            raise HTTPException(422, "منطقه معتبر نیست")
-        rows = conn.execute("""SELECT period,segment,region_key,value_toman,updated_at FROM app.monthly_price_estimates
-             WHERE region_key=%s ORDER BY period""", (region,)).fetchall()
-        series = {segment: [] for segment in SEGMENTS}
-        for row in rows:
-            if row['segment'] in series:
-                series[row['segment']].append({'period': row['period'], 'value_toman': row['value_toman'], 'count': None,'updated_at':row['updated_at']})
-    return {'regions': [dict(r) for r in regions], 'source': 'manual', 'label': 'قیمت اعلامی خودمونی', 'series': series}
+        rows = market.prices(conn, market.sheets(conn))
+    return {'regions': [], 'source':'manual', 'label':'میانگین قیمت اعلامی', 'series':market.averages(rows)}
+
 
 @public.get("/regional-land-prices")
 def public_regional_land_prices(segment: Literal["land_residential", "land_commercial"] = "land_residential"):
     with pool.connection() as conn:
-        rows = conn.execute("""
-            SELECT r.name, r.slug, price.period, price.value_toman, price.updated_at
-            FROM app.regions r
-            LEFT JOIN LATERAL (
-                SELECT period, value_toman, updated_at FROM app.monthly_price_estimates
-                WHERE region_key = r.slug AND segment = %s AND value_toman > 0
-                ORDER BY period DESC LIMIT 4
-            ) price ON true
-            WHERE r.is_public = true AND left(r.slug, 2) = 'R-' AND """ + LAND_PRICE_REGION + """
-            ORDER BY r.slug, price.period DESC
-        """, (segment,)).fetchall()
-    return {"items": [dict(row) for row in rows]}
+        tables = market.sheets(conn)
+        rows = market.prices(conn, tables)
+    items = []
+    for r in tables[segment]:
+        history = [p for p in rows if p['segment']==segment and p['region_key']==r['region_key']]
+        for p in history[-3:] or [{}]:
+            items.append(dict(name=r['name'],slug=r['region_key'],period=p.get('period'),
+                              value_toman=p.get('value_toman'),updated_at=p.get('updated_at')))
+    return {'items':items}
+
+
+@public.get('/market-reports')
+def published_reports():
+    with pool.connection() as conn:
+        rows = conn.execute("SELECT period,title,body FROM app.market_reports ORDER BY period DESC").fetchall()
+    return {'items':rows}
+
 
 @public.get("/transactions")
 def public_transactions():
@@ -408,7 +402,7 @@ def create_property(payload: PropertyIn, user=Depends(require_roles("owner","adm
 def admin_reference(user=Depends(require_roles("owner","admin","data_entry","analyst","editor","viewer"))):
     with pool.connection() as conn:
         types = conn.execute("SELECT id,code,name,category FROM app.property_types ORDER BY name").fetchall()
-        regions = conn.execute("SELECT id,name,slug, ("+LAND_PRICE_REGION+") AS land_price_eligible FROM app.regions ORDER BY name").fetchall()
+        regions = conn.execute("SELECT id,name,slug, (slug ~ '^R-(0[1-9]|1[0-7]|2[1-9]|30)$') AS land_price_eligible FROM app.regions" + market.ORDER).fetchall()
     return {"property_types": [dict(r) for r in types], "regions": [dict(r) for r in regions]}
 
 class RegionIn(BaseModel):
@@ -737,12 +731,6 @@ class PriceRangeIn(BaseModel):
     low_price_toman: int = Field(gt=0)
     high_price_toman: int = Field(gt=0)
 
-class EstimateIn(BaseModel):
-    period: str = Field(pattern=r'^[0-9]{4}/(0[1-9]|1[0-2])$')
-    segment: str
-    region_key: str = 'all'
-    value_toman: int = Field(gt=0)
-
 class SaleIn(BaseModel):
     sale_date: str = Field(pattern=r'^[0-9]{4}/(0[1-9]|1[0-2])/(0[1-9]|[12][0-9]|3[01])$')
     sale_price_toman: int = Field(gt=0)
@@ -769,35 +757,74 @@ def sell_property(public_code: str, payload: SaleIn, user=Depends(require_roles(
               VALUES (%s,'sell','property',%s)""", (user['sub'],row['id']))
     return {'public_code': public_code, 'status': 'فروخته شده'}
 
+class PriceColumn(BaseModel):
+    sheet: Literal['land_residential','land_commercial','building','mehr']
+    period: str = Field(pattern=r'^[0-9]{4}/(0[1-9]|1[0-2])$')
+    values: dict[str, int] = Field(min_length=1,max_length=30)
+    previous: dict[str, int] = Field(max_length=30)
+
+
 @admin.post('/index-prices')
-@admin.post('/monthly-estimates', include_in_schema=False)
-def save_estimate(payload: EstimateIn, user=Depends(require_roles('owner','admin'))):
-    if payload.segment not in SEGMENTS or payload.segment.startswith('land_') and payload.region_key == 'all':
-        raise HTTPException(422, 'گروه قیمت یا منطقه معتبر نیست')
-    if not payload.segment.startswith('land_') and payload.region_key != 'all':
-        raise HTTPException(422, 'برای زیربنا و مسکن مهر، منطقه باید کل اوز باشد')
-    with pool.connection() as conn:
-        if payload.region_key != 'all' and not conn.execute("SELECT 1 FROM app.regions WHERE slug=%s AND LEFT(slug, 2) = 'R-' AND "+LAND_PRICE_REGION, (payload.region_key,)).fetchone():
-            raise HTTPException(422, 'منطقه معتبر نیست')
-        row = conn.execute("""INSERT INTO app.monthly_price_estimates(period,segment,region_key,value_toman)
-            VALUES (%s,%s,%s,%s) ON CONFLICT(period,segment,region_key)
-            DO UPDATE SET value_toman=EXCLUDED.value_toman,updated_at=now() RETURNING id""",
-            (payload.period,payload.segment,payload.region_key,payload.value_toman)).fetchone()
-        conn.execute("""INSERT INTO app.audit_logs(user_id,action,entity_type,entity_id)
-          VALUES (%s,'save_estimate','monthly_price_estimate',%s)""", (user['sub'],row['id']))
-        conn.commit()
-    return {'id': str(row['id'])}
+def save_prices(payload: PriceColumn, user=Depends(require_roles('owner','admin'))):
+    if payload.period < '1405/06' or any(not 0 < v <= 9000000000000000 for v in payload.values.values()):
+        raise HTTPException(422,'ماه یا مبلغ نامعتبر است')
+    with pool.connection() as conn, conn.transaction():
+        conn.execute("LOCK TABLE app.price_sheet_state IN SHARE ROW EXCLUSIVE MODE")
+        rows = market.sheets(conn)[payload.sheet]
+        keys = {(r['region_key'] if r['region_key']!='all' else r['segment']):r for r in rows}
+        if not payload.values.keys() <= keys.keys():
+            raise HTTPException(422,'ردیف نامعتبر است')
+        current = conn.execute("""SELECT segment,region_key,value_toman FROM app.monthly_price_estimates
+            WHERE period=%s""",(payload.period,)).fetchall()
+        before = {k:p['value_toman'] for k,r in keys.items() for p in current
+                  if (r['segment'],r['region_key'])==(p['segment'],p['region_key'])}
+        if before != payload.previous:
+            raise HTTPException(409,'قیمت‌ها تغییر کرده‌اند. صفحه را تازه‌سازی کنید.')
+        first = conn.execute("""INSERT INTO app.price_sheet_state(sheet) VALUES (%s)
+            ON CONFLICT DO NOTHING RETURNING sheet""",(payload.sheet,)).fetchone()
+        if not before.keys() <= payload.values.keys() or (not first and payload.values.keys()!=keys.keys()):
+            raise HTTPException(422,'همهٔ قیمت‌های این ستون را تکمیل کنید')
+        for k, value in payload.values.items():
+            if before.get(k)==value:
+                continue
+            r = keys[k]
+            row = conn.execute("""INSERT INTO app.monthly_price_estimates(period,segment,region_key,value_toman)
+                VALUES (%s,%s,%s,%s) ON CONFLICT(period,segment,region_key)
+                DO UPDATE SET value_toman=EXCLUDED.value_toman,updated_at=now() RETURNING id""",
+                (payload.period,r['segment'],r['region_key'],value)).fetchone()
+            conn.execute("""INSERT INTO app.audit_logs(user_id,action,entity_type,entity_id)
+              VALUES (%s,'save_estimate','monthly_price_estimate',%s)""",(user['sub'],row['id']))
+    return {'saved':True}
+
 
 @admin.get('/index-prices')
 @admin.get('/monthly-estimates', include_in_schema=False)
 def list_estimates(user=Depends(require_roles('owner','admin'))):
     with pool.connection() as conn:
-        rows = conn.execute("""SELECT period,segment,region_key,value_toman,updated_at FROM app.monthly_price_estimates
-              WHERE region_key='all' OR EXISTS (
-                  SELECT 1 FROM app.regions WHERE slug=region_key AND """ + LAND_PRICE_REGION + """
-              )
-              ORDER BY period DESC,segment,region_key LIMIT 200""").fetchall()
-    return {'items': [dict(r) for r in rows]}
+        tables = market.sheets(conn)
+        rows = market.prices(conn,tables)
+        saved = conn.execute("SELECT sheet FROM app.price_sheet_state").fetchall()
+        legacy = conn.execute("""SELECT period,value_toman FROM app.monthly_price_estimates
+            WHERE segment='land_commercial' AND region_key='R-01' ORDER BY period""").fetchall()
+    return dict(items=rows,tables=tables,saved=[r['sheet'] for r in saved],legacy=legacy)
+
+
+class MarketReport(BaseModel):
+    period: str = Field(pattern=r'^[0-9]{4}/(0[1-9]|1[0-2])$')
+    title: str = Field(min_length=1,max_length=160)
+    body: str = Field(min_length=1,max_length=30000)
+
+
+@admin.post('/market-reports')
+def publish_report(payload: MarketReport, user=Depends(require_roles('owner','admin'))):
+    if payload.period < '1405/06' or not payload.title.strip() or not payload.body.strip():
+        raise HTTPException(422,'ماه، عنوان و متن گزارش لازم است')
+    with pool.connection() as conn:
+        conn.execute("""INSERT INTO app.market_reports(period,title,body) VALUES (%s,%s,%s)
+          ON CONFLICT(period) DO UPDATE SET title=EXCLUDED.title,body=EXCLUDED.body,updated_at=now()""",
+          (payload.period,payload.title.strip(),payload.body.strip()))
+    return {'published':True}
+
 
 class PropertyLocationIn(BaseModel):
     latitude: float | None = Field(default=None, ge=-90, le=90)

@@ -14,8 +14,8 @@ test('both home layouts show listings, the live map, and price charts in order',
   read('frontend/src/shared/HomeMapSection.tsx')
  ]);
  for(const layout of [desktop,mobile]){
-  assert.match(layout,/تازه‌ترین آگهی‌های اوز[\s\S]*?<HomeMapSection\/>[\s\S]*?<PriceDashboard compact\/>/);
-  assert.doesNotMatch(layout,/<HomeActionCards/);
+  assert.match(layout,/تازه‌ترین آگهی‌های اوز[\s\S]*?<HomeMapSection\/>[\s\S]*?<PriceDashboard compact onViewDetails=/);
+  assert.doesNotMatch(layout,/<HomeActionCards|از جستجو تا تصمیم/);
   assert.match(layout,/className="header-register"/);
  }
  assert.match(map,/املاک را روی نقشه ببینید/);

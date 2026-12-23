@@ -31,25 +31,10 @@ export function useSiteState(){
  useLayoutEffect(()=>{applyMetadata(pageMetadata(window.location.pathname))},[page,propertyCode]);
  useEffect(()=>{document.documentElement.dataset.theme=dark?'dark':'light'},[dark]);
  useEffect(()=>{let live=true;setLoading(true);setError('');fetch(`${API}/api/public/property-cards${homeListings?'?featured=true':''}`).then(async r=>{if(!r.ok)throw Error();return r.json()}).then(d=>{if(live)setItems(d.items||[])}).catch(e=>{if(live)setError(e instanceof Error&&e.message?e.message:'دریافت آگهی‌ها انجام نشد. کمی بعد دوباره امتحان کنید.')}).finally(()=>{if(live)setLoading(false)});return()=>{live=false}},[reload,homeListings]);
- const regions=[...new Map(items.filter(p=>p.region_key).map(p=>[p.region_key,{slug:p.region_key!,name:p.region||p.region_key!}])).values()];
+ const regions=[...new Map(items.filter(p=>p.region_key).map(p=>[p.region_key,{slug:p.region_key!,name:p.region||p.region_key!}])).values()].sort((a,b)=>a.slug.localeCompare(b.slug,'en',{numeric:true}));
  const matching=items.filter(p=>(kind==='all'||kindOf(p)===kind)&&(region==='all'||p.region_key===region)&&(!query.trim()||`${p.region||''} ${p.neighborhood||''} ${p.property_type} ${p.public_code}`.toLocaleLowerCase('fa-IR').includes(query.trim().toLocaleLowerCase('fa-IR'))));
  const go=(next:Page)=>{
   setMenu(false);
-  if(page==='home'&&(next==='map'||next==='index')){
-   const id=next==='map'?'home-online-map':'home-market-index';
-   requestAnimationFrame(()=>{
-    const section=document.getElementById(id);
-    if(!section)return;
-    const banner=section.querySelector(':scope > .section-banner')||section;
-    const site=section.closest('.site');
-    const header=site?.querySelector(':scope > .site-header');
-    // Desktop's overflow container keeps its sticky header out of the window scroll.
-    const inset=header&&site?.classList.contains('mobile-site')&&getComputedStyle(header).position==='sticky'
-     ?header.getBoundingClientRect().height:0;
-    window.scrollTo({top:Math.max(0,window.scrollY+banner.getBoundingClientRect().top-inset),behavior:'instant'});
-   });
-   return;
-  }
   navigate(next);
  };
  const search=(e:React.FormEvent)=>{e.preventDefault();go('listings')};

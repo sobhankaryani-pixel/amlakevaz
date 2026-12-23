@@ -1,5 +1,5 @@
 import {validPoints,type Point} from './marketData';
-export const MARKET_WINDOWS=[1,3,6,12] as const;
+export const MARKET_WINDOWS=[1,3,6] as const;
 export type MarketWindow=typeof MARKET_WINDOWS[number];
 function monthIndex(period:string){
  const match=/^(\d{4})\/(\d{2})$/.exec(period);
@@ -9,11 +9,11 @@ function monthIndex(period:string){
 export function latestPeriod(series:Record<string,Point[]>){
  return Object.values(series).flatMap(validPoints).map(p=>p.period).filter(p=>monthIndex(p)!==null).sort().at(-1)||'';
 }
-// Include the starting month as the comparison baseline: one month = two endpoints.
+// One month compares consecutive observations. Longer ranges include the end month.
 // Missing months remain missing; never interpolate or substitute another segment.
 export function windowPoints(points:Point[],months:MarketWindow,endPeriod:string){
  const end=monthIndex(endPeriod);if(end===null)return [];
- return validPoints(points).filter(p=>{const month=monthIndex(p.period);return month!==null&&month>=end-months&&month<=end});
+ return validPoints(points).filter(p=>{const month=monthIndex(p.period);return month!==null&&month>=end-Math.max(1,months-1)&&month<=end});
 }
 export function windowChange(points:Point[]){
  const data=validPoints(points),first=data[0],last=data.at(-1);
