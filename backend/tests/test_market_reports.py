@@ -49,3 +49,37 @@ def test_monthly_tables_and_publication(system):
     must(client.post(route,headers=owner,json=dict(report,title='ویرایش')))
     reports=must(client.get('/api/public/market-reports'))['items']
     assert len(reports)==2 and reports[0]['period']=='1405/10' and reports[1]['title']=='ویرایش'
+
+
+def test_full_price_cycle_and_cross_year_growth(system):
+    client, db, owner, _ = system
+    with db.connection() as conn:
+        for i in range(1,30):
+            conn.execute("INSERT INTO app.regions(name,slug,is_public) VALUES (%s,%s,true) ON CONFLICT(slug) DO UPDATE SET is_public=true",(f"منطقه {i}",f"R-{i:02}"))
+    path='/api/admin/index-prices'
+    data=must(client.get(path,headers=owner))
+    tables=data['tables']
+    assert [r['region_key'] for r in tables['land_residential']]==[f'R-{i:02}' for i in range(1,26) if i not in (18,19,20)]
+    assert [r['region_key'] for r in tables['land_commercial']]==['R-26','R-27','R-28','R-29']
+    def write(sheet,month,values,previous=None,status=200):
+        payload=dict(sheet=sheet,period=month,values=values,previous=previous or {})
+        must(client.post(path,headers=owner,json=payload),status)
+    for period,m in [('1405/11',100),('1405/12',110),('1406/01',120)]:
+        for group,rows in tables.items():
+            prices={(row['region_key'] if row['region_key']!='all' else row['segment']):m*(i+1)*100000 for i,row in enumerate(rows)}
+            if period=='1406/01':
+                write(group,period,dict(list(prices.items())[1:]),status=422)
+            write(group,period,prices)
+    items=must(client.get('/api/public/regional-land-prices'))['items']
+    assert len(items)==30 and all(row['growth']==20 and row['period']=='1406/01' for row in items)
+    series=must(client.get('/api/public/price-series'))['series']
+    assert series['land_commercial'][-1]['value_toman']==30000000
+    assert series['land_residential'][-1]['value_toman']==138000000
+    assert series['mehr_upper'][-1]['value_toman']==24000000
+    before={'R-26':12000000,'R-27':24000000,'R-28':36000000,'R-29':48000000}
+    after={**before,'R-26':9000000}
+    write('land_commercial','1406/01',after,before)
+    write('land_commercial','1406/01',before,before,409)
+    rows=must(client.get('/api/public/regional-land-prices'))['items']
+    assert next(r for r in rows if r['slug']=='R-26')['growth']==-10
+    assert len(must(client.get(path,headers=owner))['items'])==90

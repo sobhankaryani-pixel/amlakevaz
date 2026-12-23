@@ -416,7 +416,7 @@ def create_property(payload: PropertyIn, user=Depends(require_roles("owner","adm
 def admin_reference(user=Depends(require_roles("owner","admin","data_entry","analyst","editor","viewer"))):
     with pool.connection() as conn:
         types = conn.execute("SELECT id,code,name,category FROM app.property_types ORDER BY name").fetchall()
-        regions = conn.execute("SELECT id,name,slug, (slug ~ '^R-(0[1-9]|1[0-7]|2[1-9]|30)$') AS land_price_eligible FROM app.regions" + market.ORDER).fetchall()
+        regions = conn.execute("SELECT id,name,slug, (slug ~ '^R-(0[1-9]|1[0-7]|2[1-9])$') AS land_price_eligible FROM app.regions" + market.ORDER).fetchall()
     return {"property_types": [dict(r) for r in types], "regions": [dict(r) for r in regions]}
 
 class RegionIn(BaseModel):

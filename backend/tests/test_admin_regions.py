@@ -22,7 +22,7 @@ def test_admin_can_add_a_region_to_the_existing_lists(system):
     assert garden_region["slug"] == f"R-{last+2:02d}"
     prices = must(client.get("/api/public/regional-land-prices"))["items"]
     assert any(row["slug"] == region["slug"] and row["value_toman"] is None for row in prices)
-    assert {row["slug"] for row in prices} == {r["slug"] for r in existing + [region, garden_region] if r["slug"][2:].isdigit() and 1 <= int(r["slug"][2:]) <= 26 and int(r["slug"][2:]) not in (18, 19, 20)}
+    assert {row["slug"] for row in prices if row["category"]=="زمین مسکونی"} == {r["slug"] for r in existing + [region, garden_region] if r["slug"][2:].isdigit() and 1 <= int(r["slug"][2:]) <= 25 and int(r["slug"][2:]) not in (18, 19, 20)}
     assert client.post("/api/admin/index-prices", headers=owner, json={
         "period": "1405/09", "segment": "land_residential",
         "region_key": garden_region["slug"], "value_toman": 10000000,
