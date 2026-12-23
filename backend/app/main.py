@@ -356,17 +356,31 @@ def public_price_series():
 
 
 @public.get("/regional-land-prices")
-def public_regional_land_prices(segment: Literal["land_residential", "land_commercial"] = "land_residential"):
+def public_regional_land_prices():
+    """Complete price list; chart selectors must never filter this table."""
     with pool.connection() as conn:
         tables = market.sheets(conn)
         rows = market.prices(conn, tables)
     items = []
-    for r in tables[segment]:
-        history = [p for p in rows if p['segment']==segment and p['region_key']==r['region_key']]
-        for p in history[-3:] or [{}]:
-            items.append(dict(name=r['name'],slug=r['region_key'],period=p.get('period'),
-                              value_toman=p.get('value_toman'),updated_at=p.get('updated_at')))
-    return {'items':items}
+    for segment, label in (("land_residential", "زمین مسکونی"), ("land_commercial", "زمین تجاری")):
+        for region in tables[segment]:
+            history = sorted((p for p in rows if p['segment'] == segment and p['region_key'] == region['region_key']), key=lambda p: p['period'])
+            latest = history[-1] if history else None
+            baseline = next((p for p in reversed(history[:-1]) if latest and (int(latest['period'][:4]) * 12 + int(latest['period'][5:]) - (int(p['period'][:4]) * 12 + int(p['period'][5:]))) == 2), None)
+            change = round((latest['value_toman'] / baseline['value_toman'] - 1) * 100, 2) if latest and baseline and baseline['value_toman'] else None
+            items.append(dict(name=region['name'], slug=region['region_key'], category=label,
+                period=latest['period'] if latest else None, value_toman=latest['value_toman'] if latest else None,
+                growth=change, unit='متر مربع'))
+    for segment, label, unit in (
+        ('house_new', 'زیربنا ویلایی', 'متر مربع'), ('apartment', 'زیربنا آپارتمان', 'متر مربع'),
+        ('mehr_lower', 'مسکن مهر طبقه پایین', 'واحد'), ('mehr_upper', 'مسکن مهر طبقه بالا', 'واحد')):
+        history = sorted((p for p in rows if p['segment'] == segment and p['region_key'] == 'all'), key=lambda p: p['period'])
+        latest = history[-1] if history else None
+        baseline = next((p for p in reversed(history[:-1]) if latest and (int(latest['period'][:4]) * 12 + int(latest['period'][5:]) - (int(p['period'][:4]) * 12 + int(p['period'][5:]))) == 2), None)
+        change = round((latest['value_toman'] / baseline['value_toman'] - 1) * 100, 2) if latest and baseline and baseline['value_toman'] else None
+        items.append(dict(name=label, slug=segment, category=label, period=latest['period'] if latest else None,
+            value_toman=latest['value_toman'] if latest else None, growth=change, unit=unit))
+    return {'items': items}
 
 
 @public.get('/market-reports')

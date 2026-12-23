@@ -12,7 +12,7 @@ def test_monthly_tables_and_publication(system):
     def read():
         return must(client.get(path,headers=owner))
     d=read()
-    assert len(d['tables']['land_residential'])==23
+    assert len(d['tables']['land_residential'])==22
     assert len(d['tables']['land_commercial'])==4
     assert d['legacy'][0]['value_toman']==999
     assert not d['items']
@@ -28,15 +28,19 @@ def test_monthly_tables_and_publication(system):
     submit()
     payload.update(sheet='land_commercial',values={'R-01':1})
     submit(422)
-    payload.update(values={'R-27':50,'R-30':70})
+    payload.update(values={'R-26':50,'R-27':60,'R-28':70,'R-29':80})
     submit()
     payload.update(sheet='building',values={'house_new':5,'apartment':10})
     submit()
     series=must(client.get('/api/public/price-series'))['series']
     assert [r['value_toman'] for r in series['land_residential']]==[15,30]
-    assert [r['value_toman'] for r in series['land_commercial']]==[60]
+    assert [r['value_toman'] for r in series['land_commercial']]==[65]
+    assert series['land_commercial'][0]['count']==4
     assert series['building'][0]['value_toman']==8
-    assert len(must(client.get('/api/public/regional-land-prices'))['items'])==25
+    price_list=must(client.get('/api/public/regional-land-prices'))['items']
+    assert len(price_list)==30
+    assert sum(1 for row in price_list if row['category']=='زمین تجاری')==4
+    assert {row['slug'] for row in price_list[-4:]}=={'house_new','apartment','mehr_lower','mehr_upper'}
     report={'period':'1405/09','title':'آذر','body':'**متن** 📊'}
     route='/api/admin/market-reports'
     assert client.post(route,json=report).status_code==401

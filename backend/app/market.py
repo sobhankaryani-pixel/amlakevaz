@@ -11,13 +11,13 @@ def sheets(conn):
     result = {key: [] for key in LAND}
     for r in rows:
         number = int(r['slug'][2:])
-        if not (1 <= number <= 30) or number in (18, 19, 20):
+        if not (1 <= number <= 29) or number in (18, 19, 20):
             continue
-        key = LAND[number >= 27]
+        key = LAND[number >= 26]
         result[key].append(dict(segment=key, region_key=r['slug'], name=r['name']))
     for group, pairs in {
-        'building': [('house_new','ویلایی نوساز'), ('apartment','آپارتمان')],
-        'mehr': [('mehr_upper','طبقه بالا'), ('mehr_lower','طبقه پایین')]
+        'building': [('house_new','زیربنا ویلایی'), ('apartment','زیربنا آپارتمان')],
+        'mehr': [('mehr_lower','مسکن مهر طبقه پایین'), ('mehr_upper','مسکن مهر طبقه بالا')]
     }.items():
         result[group] = [dict(segment=k,region_key='all',name=n) for k,n in pairs]
     return result

@@ -31,3 +31,17 @@
 .regional-price-tables :is(th,td) {overflow-wrap:anywhere}
 .regional-price-tables td:first-of-type strong {font-variant-numeric:tabular-nums}
 .regional-price-tables tbody a {color:inherit;text-decoration:underline;text-underline-offset:.2em}
+.regional-price-tables table {width:100%;border-spacing:0;border:1px solid var(--line);border-radius:13px;overflow:hidden;background:var(--paper);text-align:right;font-size:clamp(11px,1vw,14px);table-layout:fixed}
+.regional-price-tables :is(th,td) {padding:7px clamp(5px,.8vw,11px);vertical-align:middle;overflow-wrap:anywhere}
+.regional-price-tables thead {background:#173550;color:white}
+.regional-price-tables tbody tr:nth-child(even) {background:var(--soft)}
+.regional-price-tables tbody tr+tr > * {border-top:1px solid var(--line)}
+.regional-price-tables small,.regional-price-tables time {font-size:.78em;color:var(--muted)}
+.regional-price-tables time {display:block}
+.regional-commercial-badge {display:inline-block;margin-inline-start:4px;padding:2px 6px;border-radius:5px;background:#dcecff;color:#1457a6;font-size:.75em;font-weight:800;white-space:nowrap}
+.regional-kind {font-size:.78em;font-weight:700;color:var(--muted)}
+.regional-kind.commercial {color:#1457a6}
+.regional-kind.residential {color:#287344}
+.regional-kind.building {color:#6550a8}
+.regional-growth.none {background:#e9eef3;color:#35475a}
+@media(max-width:600px){.regional-price-tables :is(th,td){padding:6px 4px;font-size:11px}.regional-commercial-badge{padding:1px 4px}}
